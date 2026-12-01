@@ -101,7 +101,7 @@ class TestPomUpdates(unittest.TestCase):
     <properties>
         <!-- logging -->
         <slf4j.version>2.0.20</slf4j.version>
-        <logback.version>1.6.5</logback.version>
+        <logback.version>1.6.8</logback.version>
     </properties>
     <dependencies>
         <dependency>
