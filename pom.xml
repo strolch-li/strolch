@@ -106,7 +106,7 @@
         <angus-activation.version>2.0.3</angus-activation.version>
         <csv.version>1.14.1</csv.version>
         <cron.version>1.6.2</cron.version>
-        <bouncycastle.version>1.86</bouncycastle.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
         <gppainless.version>2.0.4</gppainless.version>
         <eclipse-storage.version>4.2.0</eclipse-storage.version>
 
