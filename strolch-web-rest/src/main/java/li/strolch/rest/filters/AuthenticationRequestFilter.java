@@ -45,6 +45,7 @@ import java.util.*;
 import static jakarta.ws.rs.core.HttpHeaders.*;
 import static java.lang.String.join;
 import static li.strolch.model.Tags.Json.*;
+import static li.strolch.privilege.base.PrivilegeConstants.SESSION_ID_PREFIX;
 import static li.strolch.rest.StrolchRestfulConstants.*;
 import static li.strolch.utils.helper.ExceptionHelper.getRootCause;
 import static li.strolch.utils.helper.StringHelper.*;
@@ -227,6 +228,8 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 				return authenticateBearer(requestContext, sessionId, remoteIp);
 			if (sessionId.contains(":") && isUuid(sessionId.split(":", 2)[0]))
 				return validateCertificate(requestContext, sessionId, remoteIp);
+			if (sessionId.startsWith(SESSION_ID_PREFIX))
+				return validateCertificate(requestContext, sessionId, remoteIp);
 			if (sessionHandler.isSessionKnown(sessionId)) {
 				return validateCertificate(requestContext, sessionId, remoteIp);
 			} else {
@@ -376,27 +379,6 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 			return Optional.empty();
 		}
 
-		StrolchSessionHandler sessionHandler = getSessionHandler();
-		if (sessionHandler.isSessionKnown(token)) {
-			return validateCertificate(requestContext, token, remoteIp);
-		}
-
-		if (token.contains(":")) {
-			String[] parts = token.split(":", 2);
-			if (isUuid(parts[0])) {
-				try {
-					logger.debug("Performing personal access token auth via bearer token...");
-					Certificate certificate = sessionHandler.authenticatePersonalAccessToken(token, remoteIp);
-					requestContext.setProperty(STROLCH_CERTIFICATE, certificate);
-					requestContext.setProperty(STROLCH_REQUEST_SOURCE, remoteIp);
-					return Optional.ofNullable(certificate);
-				} catch (Exception e) {
-					logger.error("Ignoring invalid personal access token: {}", getRootCause(e).getMessage());
-					// Fall back to validateCertificate (e.g. cold session cache after restart)
-				}
-			}
-		}
-
 		return validateCertificate(requestContext, token, remoteIp);
 	}
 
@@ -404,43 +386,36 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 			String remoteIp) {
 		StrolchSessionHandler sessionHandler = getSessionHandler();
 
+		boolean isPersonalAccessTokenCandidate = false;
+		if (sessionId.contains(":")) {
+			String[] parts = sessionId.split(":", 2);
+			isPersonalAccessTokenCandidate = isUuid(parts[0]);
+		}
+
+		boolean isPersonalAccessToken = false;
 		Certificate certificate;
 		try {
-			certificate = sessionHandler.validate(sessionId, remoteIp);
-		} catch (Exception e) {
-			if (sessionId.contains(":")) {
-				String[] parts = sessionId.split(":", 2);
-				if (isUuid(parts[0])) {
-					try {
-						logger.info("Performing personal access token auth via authorization header...");
-						certificate = sessionHandler.authenticatePersonalAccessToken(sessionId, remoteIp);
-					} catch (Exception patEx) {
-						logger.error("Failed authenticating with PAT: {}", getRootCause(patEx).getMessage());
-						requestContext.abortWith(Response
-								.status(Response.Status.UNAUTHORIZED)
-								.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
-								.entity("User is not authenticated!")
-								.build());
-						return Optional.empty();
-					}
-				} else {
-					logger.error("Ignoring invalid session with colon: {}", getRootCause(e).getMessage());
-					requestContext.abortWith(Response
-							.status(Response.Status.UNAUTHORIZED)
-							.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
-							.entity("User is not authenticated!")
-							.build());
-					return Optional.empty();
-				}
+			isPersonalAccessToken = isPersonalAccessTokenCandidate;
+			if (isPersonalAccessToken) {
+				certificate = sessionHandler.authenticatePersonalAccessToken(sessionId, remoteIp);
 			} else {
-				logger.error("Ignoring unknown session: {}", getRootCause(e).getMessage());
-				requestContext.abortWith(Response
-						.status(Response.Status.UNAUTHORIZED)
-						.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
-						.entity("User is not authenticated!")
-						.build());
-				return Optional.empty();
+				certificate = sessionHandler.validate(sessionId, remoteIp);
 			}
+		} catch (Exception e) {
+			String cause = getRootCause(e).getMessage();
+			if (isPersonalAccessToken) {
+				logger.error("Failed authenticating with PAT: {}", cause);
+			} else if (sessionId.contains(":")) {
+				logger.error("Ignoring invalid session with colon: {}", cause);
+			} else {
+				logger.error("Ignoring unknown session: {}", cause);
+			}
+			requestContext.abortWith(Response
+					.status(Response.Status.UNAUTHORIZED)
+					.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
+					.entity("User is not authenticated!")
+					.build());
+			return Optional.empty();
 		}
 
 		if (certificate.getUsage() == Usage.SET_PASSWORD) {
