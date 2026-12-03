@@ -67,7 +67,7 @@ public class PrivilegeContextBuilder {
 	public PrivilegeContext buildPrivilegeContext(Usage usage, User user, String source, ZonedDateTime loginTime,
 			boolean keepAlive) {
 		String tokenValue = this.encryptionHandler.nextToken();
-		String sessionId = UUID.randomUUID().toString();
+		String sessionId = SESSION_ID_PREFIX + UUID.randomUUID();
 		PasswordCrypt authTokenCrypt = this.encryptionHandler.hashPassword(tokenValue.toCharArray(),
 				this.encryptionHandler.nextSalt());
 		String authToken = sessionId + ":" + tokenValue;
@@ -93,7 +93,7 @@ public class PrivilegeContextBuilder {
 		}
 
 		String tokenValue = this.encryptionHandler.nextToken();
-		String sessionId = UUID.randomUUID().toString();
+		String sessionId = SESSION_ID_PREFIX + UUID.randomUUID();
 		PasswordCrypt authTokenCrypt = this.encryptionHandler.hashPassword(tokenValue.toCharArray(),
 				this.encryptionHandler.nextSalt());
 		String authToken = sessionId + ":" + tokenValue;

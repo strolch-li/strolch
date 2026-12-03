@@ -79,6 +79,8 @@ public class PersonalAccessTokenTest extends AbstractPrivilegeTest {
 		assertNotNull(apiCert);
 		assertEquals("admin", apiCert.getUsername());
 		assertTrue(apiCert.getUsage().isApi());
+		assertTrue("PAT-derived session ID should have the session marker",
+				apiCert.getSessionId().startsWith("session-"));
 
 		// Verify last used updated
 		tokens = this.privilegeHandler.getPersonalAccessTokens(cert);

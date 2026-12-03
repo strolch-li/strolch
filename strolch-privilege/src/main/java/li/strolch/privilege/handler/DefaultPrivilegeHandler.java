@@ -39,6 +39,7 @@ import java.util.concurrent.TimeUnit;
 
 import static java.text.MessageFormat.format;
 import static java.util.stream.Collectors.toList;
+import static li.strolch.privilege.base.PrivilegeConstants.SESSION_ID_PREFIX;
 import static li.strolch.privilege.handler.PrivilegeCrudHandler.clearPassword;
 import static li.strolch.privilege.helper.ModelHelper.streamAllRolesForUser;
 import static li.strolch.privilege.helper.XmlConstants.PARAM_VERBOSE;
@@ -872,7 +873,16 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 			return;
 		}
 
+		boolean removedLegacySessions = false;
 		for (CertificateStub stub : certificateStubs) {
+			if (!stub.getSessionId().startsWith(SESSION_ID_PREFIX)) {
+				logger.info("Discarding persisted session for user {} due to legacy session ID format",
+						stub.getUsername());
+				this.persistenceHandler.removeSession(stub.getSessionId());
+				removedLegacySessions = true;
+				continue;
+			}
+
 			String username = stub.getUsername();
 			User user = this.persistenceHandler.getUser(username);
 			if (user == null) {
@@ -895,6 +905,14 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 
 			// initialize a new privilege context
 			buildPrivilegeContext(user, stub);
+		}
+
+		if (removedLegacySessions) {
+			try {
+				this.persistenceHandler.persist();
+			} catch (Exception e) {
+				logger.error("Failed to persist removal of legacy sessions", e);
+			}
 		}
 
 		logger.info("Loaded {} sessions.", this.privilegeContextMap.size());
