@@ -62,6 +62,8 @@ public class CertificateTokenHashingTest extends AbstractPrivilegeTest {
 		assertNotNull(cert);
 		assertNotNull(cert.getAuthToken());
 		assertTrue("AuthToken should be sessionId:tokenValue", cert.getAuthToken().contains(":"));
+		assertTrue("Session ID should have the session marker", cert.getSessionId().startsWith("session-"));
+		assertTrue("AuthToken should have the session marker", cert.getAuthToken().startsWith("session-"));
 
 		PasswordCrypt crypt = cert.getAuthTokenCrypt();
 		assertNotNull(crypt);

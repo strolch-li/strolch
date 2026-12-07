@@ -37,11 +37,11 @@ import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
-import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.Date;
 import java.util.Deque;
 
+import static java.text.MessageFormat.format;
 import static li.strolch.model.Tags.*;
 
 /**
@@ -80,22 +80,15 @@ public class XmlModelSaxReader extends DefaultHandler {
 	public void startElement(String uri, String localName, String qName, Attributes attributes) throws SAXException {
 
 		switch (qName) {
-
-			case STROLCH_MODEL:
-				break;
-
-			case RESOURCE:
-
+			case STROLCH_MODEL -> {
+			}
+			case RESOURCE -> {
 				String resId = attributes.getValue(ID);
 				String resName = attributes.getValue(NAME);
 				String resType = attributes.getValue(TYPE);
-
 				this.parameterizedElement = new Resource(resId, resName, resType);
-
-				break;
-
-			case ACTIVITY:
-
+			}
+			case ACTIVITY -> {
 				String activityId = attributes.getValue(ID);
 				String activityName = attributes.getValue(NAME);
 				String activityType = attributes.getValue(TYPE);
@@ -103,16 +96,12 @@ public class XmlModelSaxReader extends DefaultHandler {
 				if (StringHelper.isEmpty(timeOrderingS))
 					throw new StrolchException("TimeOrdering is not set for Activity with ID " + activityId);
 				TimeOrdering timeOrdering = TimeOrdering.parse(timeOrderingS);
+
 				Activity activity = new Activity(activityId, activityName, activityType, timeOrdering);
-
 				this.parameterizedElement = activity;
-
 				this.activityStack.push(activity);
-
-				break;
-
-			case ACTION:
-
+			}
+			case ACTION -> {
 				String actionId = attributes.getValue(ID);
 				String actionName = attributes.getValue(NAME);
 				String actionType = attributes.getValue(TYPE);
@@ -124,13 +113,9 @@ public class XmlModelSaxReader extends DefaultHandler {
 				action.setResourceType(actionResourceType);
 				if (StringHelper.isNotEmpty(actionState))
 					action.setState(State.parse(actionState));
-
 				this.parameterizedElement = action;
-
-				break;
-
-			case VALUE_CHANGE:
-
+			}
+			case VALUE_CHANGE -> {
 				String valueChangeStateId = attributes.getValue(STATE_ID);
 				String valueChangeTimeS = attributes.getValue(TIME);
 				String valueChangeValue = attributes.getValue(VALUE);
@@ -145,10 +130,8 @@ public class XmlModelSaxReader extends DefaultHandler {
 				ValueChange<IValue<?>> valueChange = new ValueChange<>(valueChangeTime, value, valueChangeStateId);
 
 				((Action) this.parameterizedElement).addChange(valueChange);
-
-				break;
-
-			case ORDER:
+			}
+			case ORDER -> {
 				String orderId = attributes.getValue(ID);
 				String orderName = attributes.getValue(NAME);
 				String orderType = attributes.getValue(TYPE);
@@ -163,19 +146,14 @@ public class XmlModelSaxReader extends DefaultHandler {
 					order.setState(State.parse(orderStateS));
 
 				this.parameterizedElement = order;
-
-				break;
-
-			case PARAMETER_BAG:
+			}
+			case PARAMETER_BAG -> {
 				String pBagId = attributes.getValue(ID);
 				String pBagName = attributes.getValue(NAME);
 				String pBagType = attributes.getValue(TYPE);
 				this.pBag = new ParameterBag(pBagId, pBagName, pBagType);
-
-				break;
-
-			case PARAMETER:
-
+			}
+			case PARAMETER -> {
 				String paramId = attributes.getValue(ID);
 				try {
 
@@ -212,18 +190,12 @@ public class XmlModelSaxReader extends DefaultHandler {
 					this.pBag.addParameter(param);
 
 				} catch (Exception e) {
-					throw new StrolchException("Failed to instantiate parameter "
-							+ paramId
-							+ " for bag "
-							+ this.pBag.getLocator()
-							+ " due to "
-							+ e.getMessage(), e);
+					throw new StrolchException(
+							format("Failed to instantiate parameter {0} for bag {1} due to {2}", paramId,
+									this.pBag.getLocator(), e.getMessage()), e);
 				}
-
-				break;
-
-			case TIMED_STATE:
-
+			}
+			case TIMED_STATE -> {
 				String stateId = attributes.getValue(ID);
 				try {
 					String stateName = attributes.getValue(NAME);
@@ -246,40 +218,24 @@ public class XmlModelSaxReader extends DefaultHandler {
 					this.state.setUom(stateUom);
 
 				} catch (Exception e) {
-					throw new StrolchException("Failed to instantiate TimedState "
-							+ stateId
-							+ " for resource "
-							+ this.parameterizedElement.getLocator()
-							+ " due to "
-							+ e.getMessage(), e);
+					throw new StrolchException(
+							format("Failed to instantiate TimedState {0} for resource {1} due to {2}", stateId,
+									this.parameterizedElement.getLocator(), e.getMessage()), e);
 				}
-
-				break;
-
-			case VALUE:
-
+			}
+			case VALUE -> {
 				String valueTime = attributes.getValue(TIME);
 				Date date = ISO8601FormatFactory.getInstance().parseDate(valueTime);
 				long time = date.getTime();
 				String valueValue = attributes.getValue(VALUE);
-
 				this.state.setStateFromStringAt(time, valueValue);
-
-				break;
-
-			case POLICIES:
-
-				this.policies = new PolicyDefs();
-
-				break;
-
-			case POLICY:
-
+			}
+			case POLICIES -> this.policies = new PolicyDefs();
+			case POLICY -> {
 				String policyType = attributes.getValue(TYPE);
 				String policyValue = attributes.getValue(VALUE);
 
 				try {
-
 					PolicyDef policyDef = PolicyDef.valueOf(policyType, policyValue);
 					if (policyDef instanceof JavaPolicyDef j && !j.isClassExists()) {
 						logger.error("Policy invalid for {} = {}: class does not exist for {}", policyType, policyValue,
@@ -288,20 +244,12 @@ public class XmlModelSaxReader extends DefaultHandler {
 
 					this.policies.addOrUpdate(policyDef);
 				} catch (Exception e) {
-					throw new StrolchException("Failed to parse policy "
-							+ policyType
-							+ " = "
-							+ policyValue
-							+ " for bag "
-							+ this.parameterizedElement
-							+ " due to "
-							+ e.getMessage(), e);
+					throw new StrolchException(
+							format("Failed to parse policy {0} = {1} for bag {2} due to {3}", policyType, policyValue,
+									this.parameterizedElement, e.getMessage()), e);
 				}
-
-				break;
-
-			case VERSION:
-
+			}
+			case VERSION -> {
 				try {
 					String versionS = attributes.getValue(VERSION);
 					int v = Integer.parseInt(versionS);
@@ -332,16 +280,12 @@ public class XmlModelSaxReader extends DefaultHandler {
 					((StrolchRootElement) this.parameterizedElement).setVersion(version);
 
 				} catch (Exception e) {
-					throw new StrolchException("Failed to parse Version element for bag "
-							+ this.parameterizedElement
-							+ " due to "
-							+ e.getMessage(), e);
+					throw new StrolchException(
+							format("Failed to parse Version element for bag {0} due to {1}", this.parameterizedElement,
+									e.getMessage()), e);
 				}
-
-				break;
-
-			default:
-				throw new IllegalArgumentException(MessageFormat.format("The element ''{0}'' is unhandled!", qName));
+			}
+			default -> throw new IllegalArgumentException(format("The element ''{0}'' is unhandled!", qName));
 		}
 	}
 
@@ -354,17 +298,13 @@ public class XmlModelSaxReader extends DefaultHandler {
 
 	@Override
 	public void endElement(String uri, String localName, String qName) {
-
 		switch (qName) {
-			case RESOURCE:
+			case RESOURCE -> {
 				this.listener.notifyResource((Resource) this.parameterizedElement);
 				this.statistics.nrOfResources++;
 				this.parameterizedElement = null;
-
-				break;
-
-			case ACTIVITY:
-
+			}
+			case ACTIVITY -> {
 				Activity activity = this.activityStack.pop();
 				if (this.activityStack.isEmpty()) {
 					this.listener.notifyActivity(activity);
@@ -374,79 +314,45 @@ public class XmlModelSaxReader extends DefaultHandler {
 					this.activityStack.peek().addElement(activity);
 					this.parameterizedElement = this.activityStack.peek();
 				}
-
-				break;
-
-			case ORDER:
-
+			}
+			case ORDER -> {
 				this.listener.notifyOrder((Order) this.parameterizedElement);
 				this.statistics.nrOfOrders++;
 				this.parameterizedElement = null;
-
-				break;
-
-			case ACTION:
-
+			}
+			case ACTION -> {
 				if (this.activityStack.isEmpty())
 					throw new IllegalStateException("Missing parent for action");
 				this.activityStack.peek().addElement((Action) parameterizedElement);
 				this.parameterizedElement = this.activityStack.peek();
-
-				break;
-
-			case PARAMETER_BAG:
-
+			}
+			case PARAMETER_BAG -> {
 				this.parameterizedElement.addParameterBag(pBag);
 				this.pBag = null;
-
-				break;
-
-			case TIMED_STATE:
-
-				((Resource) this.parameterizedElement).addTimedState(this.state);
-
-				break;
-
-			case POLICIES:
-
-				if (this.parameterizedElement instanceof Resource) {
-					((Resource) this.parameterizedElement).setPolicyDefs(this.policies);
-				} else if (this.parameterizedElement instanceof Order) {
-					((Order) this.parameterizedElement).setPolicyDefs(this.policies);
-				} else if (this.parameterizedElement instanceof Activity) {
-					((Activity) this.parameterizedElement).setPolicyDefs(this.policies);
-				} else if (this.parameterizedElement instanceof Action) {
-					((Action) this.parameterizedElement).setPolicyDefs(this.policies);
-				} else {
-					throw new StrolchPolicyException(
+			}
+			case TIMED_STATE -> ((Resource) this.parameterizedElement).addTimedState(this.state);
+			case POLICIES -> {
+				switch (this.parameterizedElement) {
+					case Resource r -> r.setPolicyDefs(this.policies);
+					case Order o -> o.setPolicyDefs(this.policies);
+					case Activity a -> a.setPolicyDefs(this.policies);
+					case Action a -> a.setPolicyDefs(this.policies);
+					default -> throw new StrolchPolicyException(
 							"Policies are not allowed on " + this.parameterizedElement.getClass());
 				}
 
 				this.policies = null;
-
-				break;
-
-			case PARAMETER:
-
+			}
+			case PARAMETER -> {
 				if (this.textParam != null) {
 					this.textParam.setValue(this.textBuffer.toString());
 					this.textBuffer = null;
 					this.textParam = null;
 				}
-
-				break;
-
-			case POLICY:
-			case VERSION:
-			case INCLUDE_FILE:
-			case VALUE:
-			case VALUE_CHANGE:
-			case STROLCH_MODEL:
-
-				break;
-
-			default:
-				throw new IllegalArgumentException(MessageFormat.format("The element ''{0}'' is unhandled!", qName));
+			}
+			case POLICY, VERSION, INCLUDE_FILE, VALUE, VALUE_CHANGE, STROLCH_MODEL -> {
+			}
+			default -> throw new IllegalArgumentException(format("The element ''{0}'' is unhandled!", qName));
 		}
 	}
 }

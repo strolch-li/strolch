@@ -79,7 +79,10 @@ public class XmlModelSaxStreamReader extends XmlModelSaxReader {
 	}
 
 	public void parseStream() {
+		parseStream(false);
+	}
 
+	public void parseStream(boolean logTime) {
 		try {
 			long startNanos = System.nanoTime();
 			this.statistics.startTime = LocalDateTime.now();
@@ -88,8 +91,8 @@ public class XmlModelSaxStreamReader extends XmlModelSaxReader {
 
 			long endNanos = System.nanoTime();
 			this.statistics.durationNanos = endNanos - startNanos;
-			logger.info("SAX parsed stream took {}", formatNanoDuration(this.statistics.durationNanos));
-
+			if (logTime && logger.isInfoEnabled())
+				logger.info("SAX parsed stream took {}", formatNanoDuration(this.statistics.durationNanos));
 		} catch (ParserConfigurationException | SAXException | IOException e) {
 
 			String msg = "Parsing failed due to internal error: {0}";

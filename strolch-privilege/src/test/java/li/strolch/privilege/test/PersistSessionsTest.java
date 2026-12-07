@@ -16,6 +16,7 @@
 
 package li.strolch.privilege.test;
 
+import li.strolch.privilege.base.NotAuthenticatedException;
 import li.strolch.privilege.handler.XmlPersistenceHandler;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.Usage;
@@ -27,6 +28,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.time.ZonedDateTime;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +36,7 @@ import java.util.Set;
 
 import static li.strolch.privilege.helper.XmlConstants.*;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class PersistSessionsTest extends AbstractPrivilegeTest {
@@ -64,6 +67,8 @@ public class PersistSessionsTest extends AbstractPrivilegeTest {
 
 		// login and assert sessions file was written
 		login("admin", "admin".toCharArray());
+		assertTrue("Session ID should have the session marker",
+				this.ctx.getCertificate().getSessionId().startsWith("session-"));
 		this.privilegeHandler.validate(ctx.getCertificate());
 		// persisting is async, once per second
 		Thread.sleep(1200L);
@@ -72,6 +77,41 @@ public class PersistSessionsTest extends AbstractPrivilegeTest {
 		// re-initialize and assert still logged in
 		initialize(PersistSessionsTest.class.getSimpleName(), "PrivilegeConfig.xml");
 		this.privilegeHandler.validate(ctx.getCertificate());
+	}
+
+	@Test
+	public void shouldDiscardLegacyPersistedSessions() throws Exception {
+		String testTarget = "PersistSessionsLegacyTest";
+		removeConfigs(testTarget);
+		prepareConfigs(testTarget, "PrivilegeConfig.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+
+		try {
+			initialize(testTarget, "PrivilegeConfig.xml");
+			login("admin", "admin".toCharArray());
+			Certificate certificate = this.ctx.getCertificate();
+			String authToken = certificate.getAuthToken();
+			String sessionId = certificate.getSessionId();
+			assertTrue("Session ID should have the session marker", sessionId.startsWith("session-"));
+
+			File sessionsFile = new File("target/" + testTarget + "/" + PARAM_SESSIONS_FILE_DEF);
+			this.privilegeHandler.validate(certificate);
+			Thread.sleep(1200L);
+			assertTrue("Sessions File should have been created", sessionsFile.isFile());
+
+			String sessionsContent = Files.readString(sessionsFile.toPath());
+			Files.writeString(sessionsFile.toPath(), sessionsContent.replace("session-", ""));
+
+			initialize(testTarget, "PrivilegeConfig.xml");
+
+			assertThrows(NotAuthenticatedException.class,
+					() -> this.privilegeHandler.validate(authToken, "127.0.0.1"));
+			String legacySessionId = sessionId.substring("session-".length());
+			assertFalse("Legacy session should be removed from persisted storage",
+					Files.readString(sessionsFile.toPath()).contains(legacySessionId));
+		} finally {
+			removeConfigs(testTarget);
+		}
 	}
 
 	@Test

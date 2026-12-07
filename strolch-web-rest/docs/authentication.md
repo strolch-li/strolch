@@ -10,7 +10,7 @@ The client can send the authorization token in a cookie named `strolch.authoriza
 ### 2. Header-based Authentication
 The client can send the authorization token in the `Authorization` header.
 ```
-Authorization: <session-id>
+Authorization: <session-token>
 ```
 Or directly provide a Personal Access Token:
 ```
@@ -24,7 +24,7 @@ Authorization: Bearer <tokenId:tokenValue>
 ```
 or
 ```
-Authorization: Bearer <session-id>
+Authorization: Bearer <session-token>
 ```
 
 ### 4. Basic Authentication
@@ -74,6 +74,8 @@ Authentication is performed via the `AuthenticationResource`.
 - **Endpoint**: `POST strolch/authentication`
 - **Payload**: JSON with `username` and `password`.
 - **Response**: A `Certificate` object containing the session ID and user information. The session ID is also set as a cookie.
+
+Session tokens use the format `session-<uuid>:<secret>`, while PATs use `<uuid>:<secret>`. The session marker lets the authentication filter distinguish the two token types without checking the session cache. After upgrading to this format, previously issued sessions (including persisted sessions) are discarded and users must log in again; existing PATs remain valid.
 
 ### Logout
 - **Endpoint**: `DELETE strolch/authentication/<session-id>`
