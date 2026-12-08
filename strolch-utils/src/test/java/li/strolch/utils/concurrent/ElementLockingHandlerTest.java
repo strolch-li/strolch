@@ -16,9 +16,9 @@
 
 package li.strolch.utils.concurrent;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,21 +26,21 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ElementLockingHandlerTest {
 
 	private ScheduledExecutorService executorService;
 	private ElementLockingHandler<String> lockingHandler;
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		this.executorService = Executors.newScheduledThreadPool(4);
 		this.lockingHandler = new ElementLockingHandler<>(this.executorService, TimeUnit.SECONDS, 2);
 		this.lockingHandler.start();
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() {
 		this.lockingHandler.stop();
 		this.executorService.shutdownNow();
@@ -66,7 +66,7 @@ public class ElementLockingHandlerTest {
 
 		this.lockingHandler.lockedExecute(element, () -> actionExecuted.set(true));
 
-		assertTrue("Action should have been executed", actionExecuted.get());
+		assertTrue(actionExecuted.get(), "Action should have been executed");
 	}
 
 	@Test
@@ -74,7 +74,7 @@ public class ElementLockingHandlerTest {
 		String element = "testElement";
 		String result = this.lockingHandler.lockedExecuteWithResult(element, () -> "result");
 
-		assertEquals("Result should be returned from action", "result", result);
+		assertEquals("result", result, "Result should be returned from action");
 	}
 
 	@Test
@@ -157,7 +157,7 @@ public class ElementLockingHandlerTest {
 
 			testExecutor.shutdownNow();
 
-			assertEquals("Only one thread should access the critical section at a time", 1, maxConcurrentAccess.get());
+			assertEquals(1, maxConcurrentAccess.get(), "Only one thread should access the critical section at a time");
 		}
 	}
 
@@ -235,7 +235,7 @@ public class ElementLockingHandlerTest {
 			throw checkedException;
 		}));
 
-		assertNotSame("Checked exception should have been wrapped", checkedException.getCause(), runtimeException);
+		assertNotSame(checkedException.getCause(), runtimeException, "Checked exception should have been wrapped");
 
 		// Element should be unlocked even after exception
 		this.lockingHandler.lock(element);
@@ -272,8 +272,7 @@ public class ElementLockingHandlerTest {
 							this.lockingHandler.lockedExecute(element, () -> {
 								AtomicInteger counter = concurrentAccessMap.get(element);
 								int current = counter.incrementAndGet();
-								assertEquals("Element " + element + " accessed concurrently from " + threadId, 1,
-										current);
+								assertEquals(1, current, "Element " + element + " accessed concurrently from " + threadId);
 
 								// Simulate work
 								try {
@@ -294,14 +293,13 @@ public class ElementLockingHandlerTest {
 			}
 
 			startLatch.countDown(); // Start all threads
-			assertTrue("Not all tasks completed in time", finishLatch.await(20, TimeUnit.SECONDS));
+			assertTrue(finishLatch.await(20, TimeUnit.SECONDS), "Not all tasks completed in time");
 
 			testExecutor.shutdownNow();
 
 			// Verify no elements are still locked
 			for (String element : elements) {
-				assertEquals("Element " + element + " should have counter reset to 0", 0,
-						concurrentAccessMap.get(element).get());
+				assertEquals(0, concurrentAccessMap.get(element).get(), "Element " + element + " should have counter reset to 0");
 			}
 		}
 	}
@@ -351,7 +349,7 @@ public class ElementLockingHandlerTest {
 		lockingThread.start();
 
 		// Wait until the first thread has acquired the lock
-		assertTrue("Lock should be acquired by first thread", lockAcquiredLatch.await(1, TimeUnit.SECONDS));
+		assertTrue(lockAcquiredLatch.await(1, TimeUnit.SECONDS), "Lock should be acquired by first thread");
 
 		// Thread 2: Try to lock with retries - should succeed after first thread releases
 		Thread retryingThread = new Thread(() -> {
@@ -367,14 +365,14 @@ public class ElementLockingHandlerTest {
 		retryingThread.start();
 
 		// Wait for locks to be released
-		assertTrue("Locks should be released", lockReleaseLatch.await(2, TimeUnit.SECONDS));
+		assertTrue(lockReleaseLatch.await(2, TimeUnit.SECONDS), "Locks should be released");
 
 		// Wait for the retrying thread to complete
 		retryingThread.join(1000);
 
 		// Both threads should have completed successfully
-		assertFalse("First thread should have completed", lockingThread.isAlive());
-		assertFalse("Retrying thread should have completed", retryingThread.isAlive());
+		assertFalse(lockingThread.isAlive(), "First thread should have completed");
+		assertFalse(retryingThread.isAlive(), "Retrying thread should have completed");
 	}
 
 	@Test
@@ -407,7 +405,7 @@ public class ElementLockingHandlerTest {
 		lockingThread.start();
 
 		// Wait until the first thread has acquired the lock
-		assertTrue("Lock should be acquired by first thread", lockAcquiredLatch.await(1, TimeUnit.SECONDS));
+		assertTrue(lockAcquiredLatch.await(1, TimeUnit.SECONDS), "Lock should be acquired by first thread");
 
 		// Thread 2: Try to lock with limited retries - should fail after max attempts
 		Thread retryingThread = new Thread(() -> {
@@ -417,8 +415,7 @@ public class ElementLockingHandlerTest {
 				fail("Should have thrown ElementLockingException after max retries");
 			} catch (ElementLockingException e) {
 				// Expected exception
-				assertTrue("Exception message should mention failure to acquire lock",
-						e.getMessage().contains("failed to acquire lock"));
+				assertTrue(e.getMessage().contains("failed to acquire lock"), "Exception message should mention failure to acquire lock");
 			} finally {
 				testCompletedLatch.countDown();
 			}
@@ -427,7 +424,7 @@ public class ElementLockingHandlerTest {
 		retryingThread.start();
 
 		// Wait for the test to complete
-		assertTrue("Test should complete", testCompletedLatch.await(5, TimeUnit.SECONDS));
+		assertTrue(testCompletedLatch.await(5, TimeUnit.SECONDS), "Test should complete");
 
 		// Clean up
 		lockingThread.interrupt();
@@ -450,7 +447,7 @@ public class ElementLockingHandlerTest {
 
 		this.lockingHandler.lockedExecute(element, () -> executed.set(true), 3);
 
-		assertTrue("Action should have been executed", executed.get());
+		assertTrue(executed.get(), "Action should have been executed");
 	}
 
 	@Test
@@ -477,8 +474,8 @@ public class ElementLockingHandlerTest {
 		// The performance should be similar as no retries are actually performed
 		// This is mostly to ensure there's no significant overhead
 		double ratio = (double) timeWithRetries / timeWithoutRetries;
-		assertTrue("Performance with retries specified should be reasonably close to "
+		assertTrue(ratio < 1.5, "Performance with retries specified should be reasonably close to "
 				+ "performance without retries: ratio = "
-				+ ratio, ratio < 1.5);
+				+ ratio);
 	}
 }

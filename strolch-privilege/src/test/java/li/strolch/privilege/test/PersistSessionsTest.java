@@ -22,10 +22,10 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.Usage;
 import li.strolch.privilege.model.UserState;
 import li.strolch.privilege.model.internal.PasswordCrypt;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -35,25 +35,25 @@ import java.util.Map;
 import java.util.Set;
 
 import static li.strolch.privilege.helper.XmlConstants.*;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class PersistSessionsTest extends AbstractPrivilegeTest {
 
-	@BeforeClass
+	@BeforeAll
 	public static void init() {
 		removeConfigs(PersistSessionsTest.class.getSimpleName());
 		prepareConfigs(PersistSessionsTest.class.getSimpleName(), "PrivilegeConfig.xml", "PrivilegeUsers.xml",
 				"PrivilegeGroups.xml", "PrivilegeRoles.xml");
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void destroy() {
 		removeConfigs(PersistSessionsTest.class.getSimpleName());
 	}
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		initialize(PersistSessionsTest.class.getSimpleName(), "PrivilegeConfig.xml");
 	}
@@ -63,16 +63,15 @@ public class PersistSessionsTest extends AbstractPrivilegeTest {
 
 		// assert no sessions file
 		File sessionsFile = new File("target/PersistSessionsTest/PrivilegeSessions.xml");
-		assertFalse("Sessions File should not yet exist", sessionsFile.exists());
+		assertFalse(sessionsFile.exists(), "Sessions File should not yet exist");
 
 		// login and assert sessions file was written
 		login("admin", "admin".toCharArray());
-		assertTrue("Session ID should have the session marker",
-				this.ctx.getCertificate().getSessionId().startsWith("session-"));
+		assertTrue(this.ctx.getCertificate().getSessionId().startsWith("session-"), "Session ID should have the session marker");
 		this.privilegeHandler.validate(ctx.getCertificate());
 		// persisting is async, once per second
 		Thread.sleep(1200L);
-		assertTrue("Sessions File should have been created!", sessionsFile.isFile());
+		assertTrue(sessionsFile.isFile(), "Sessions File should have been created!");
 
 		// re-initialize and assert still logged in
 		initialize(PersistSessionsTest.class.getSimpleName(), "PrivilegeConfig.xml");
@@ -92,12 +91,12 @@ public class PersistSessionsTest extends AbstractPrivilegeTest {
 			Certificate certificate = this.ctx.getCertificate();
 			String authToken = certificate.getAuthToken();
 			String sessionId = certificate.getSessionId();
-			assertTrue("Session ID should have the session marker", sessionId.startsWith("session-"));
+			assertTrue(sessionId.startsWith("session-"), "Session ID should have the session marker");
 
 			File sessionsFile = new File("target/" + testTarget + "/" + PARAM_SESSIONS_FILE_DEF);
 			this.privilegeHandler.validate(certificate);
 			Thread.sleep(1200L);
-			assertTrue("Sessions File should have been created", sessionsFile.isFile());
+			assertTrue(sessionsFile.isFile(), "Sessions File should have been created");
 
 			String sessionsContent = Files.readString(sessionsFile.toPath());
 			Files.writeString(sessionsFile.toPath(), sessionsContent.replace("session-", ""));
@@ -107,8 +106,7 @@ public class PersistSessionsTest extends AbstractPrivilegeTest {
 			assertThrows(NotAuthenticatedException.class,
 					() -> this.privilegeHandler.validate(authToken, "127.0.0.1"));
 			String legacySessionId = sessionId.substring("session-".length());
-			assertFalse("Legacy session should be removed from persisted storage",
-					Files.readString(sessionsFile.toPath()).contains(legacySessionId));
+			assertFalse(Files.readString(sessionsFile.toPath()).contains(legacySessionId), "Legacy session should be removed from persisted storage");
 		} finally {
 			removeConfigs(testTarget);
 		}
@@ -132,12 +130,11 @@ public class PersistSessionsTest extends AbstractPrivilegeTest {
 
 		handler.addSession(cert);
 		boolean persisted = handler.persist();
-		assertFalse("handler.persist() should return false when persistSessions is false", persisted);
+		assertFalse(persisted, "handler.persist() should return false when persistSessions is false");
 
 		File sessionFile = new File(testBasePath, PARAM_SESSIONS_FILE_DEF);
-		assertFalse("Sessions file should NOT exist when persistSessions is false", sessionFile.exists());
-		assertTrue("getAllSessions should return empty list when persistSessions is false",
-				handler.getAllSessions().isEmpty());
+		assertFalse(sessionFile.exists(), "Sessions file should NOT exist when persistSessions is false");
+		assertTrue(handler.getAllSessions().isEmpty(), "getAllSessions should return empty list when persistSessions is false");
 
 		removeConfigs(testTarget);
 	}

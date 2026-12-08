@@ -19,13 +19,13 @@ import li.strolch.model.ModelGenerator;
 import li.strolch.model.Resource;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.service.api.Command;
-import org.junit.Before;
+import org.junit.jupiter.api.BeforeEach;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import static java.util.stream.Collectors.toList;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -34,7 +34,7 @@ public class UpdateResourceCollectionCommandTest extends AbstractRealmCommandTes
 
 	private List<Resource> resources;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.resources = new ArrayList<>();
 		this.resources.add(ModelGenerator.createResource("salutations", "Modified Enumeration", "Enumeration"));

@@ -24,15 +24,15 @@ import li.strolch.xmlpers.objref.ObjectRef;
 import li.strolch.xmlpers.objref.TypeRef;
 import li.strolch.xmlpers.test.impl.TestConstants;
 import li.strolch.xmlpers.test.model.Book;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
 import static li.strolch.xmlpers.test.model.ModelBuilder.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -41,7 +41,7 @@ public class ObjectDaoBookTest extends AbstractPersistenceTest {
 
 	private static final String BASEPATH = "target/db/ObjectDaoTest/";
 
-	@Before
+	@BeforeEach
 	public void before() {
 		cleanPath(BASEPATH);
 	}
@@ -225,7 +225,7 @@ public class ObjectDaoBookTest extends AbstractPersistenceTest {
 			TypeRef typeRef = tx.getManager().getObjectRefCache().getTypeRef(TestConstants.TYPE_BOOK);
 			ObjectDao objectDao = tx.getObjectDao();
 			books = objectDao.queryAll(typeRef, file -> true);
-			assertEquals("Expected to find 10 entries!", 10, books.size());
+			assertEquals(10, books.size(), "Expected to find 10 entries!");
 
 			// delete them all
 			objectDao.removeAll(books);
@@ -236,7 +236,7 @@ public class ObjectDaoBookTest extends AbstractPersistenceTest {
 			TypeRef typeRef = tx.getManager().getObjectRefCache().getTypeRef(TestConstants.TYPE_BOOK);
 			ObjectDao objectDao = tx.getObjectDao();
 			books = objectDao.queryAll(typeRef, file -> true);
-			assertEquals("Expected to find 0 entries!", 0, books.size());
+			assertEquals(0, books.size(), "Expected to find 0 entries!");
 		}
 	}
 
@@ -261,7 +261,7 @@ public class ObjectDaoBookTest extends AbstractPersistenceTest {
 		try (PersistenceTransaction tx = this.persistenceManager.openTx()) {
 			ObjectRef objectRef = tx.getManager().getObjectRefCache().getIdOfTypeRef(classType, Long.toString(id));
 			Book book = tx.getObjectDao().queryById(objectRef);
-			assertNotNull("Expected to read book by ID", book);
+			assertNotNull(book, "Expected to read book by ID");
 		}
 
 		// delete by id
@@ -274,7 +274,7 @@ public class ObjectDaoBookTest extends AbstractPersistenceTest {
 		try (PersistenceTransaction tx = this.persistenceManager.openTx()) {
 			ObjectRef objectRef = tx.getManager().getObjectRefCache().getIdOfTypeRef(classType, Long.toString(id));
 			Book book = tx.getObjectDao().queryById(objectRef);
-			assertNull("Expected that book was deleted by ID, thus can not be read anymore", book);
+			assertNull(book, "Expected that book was deleted by ID, thus can not be read anymore");
 		}
 	}
 }

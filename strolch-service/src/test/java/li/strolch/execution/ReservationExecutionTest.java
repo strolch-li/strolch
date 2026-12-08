@@ -30,9 +30,9 @@ import li.strolch.service.LocatorArgument;
 import li.strolch.service.SetParameterArg;
 import li.strolch.service.SetParameterService;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,20 +40,20 @@ import java.io.File;
 
 import static li.strolch.model.StrolchModelConstants.BAG_PARAMETERS;
 import static li.strolch.model.StrolchModelConstants.PolicyConstants.PARAM_RESERVED;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ReservationExecutionTest extends RuntimeMock {
 
 	private static final Logger logger = LoggerFactory.getLogger(ReservationExecutionTest.class);
 
-	@Before
+	@BeforeEach
 	public void before() {
 		mockRuntime(new File("target/" + ReservationExecutionTest.class.getName()),
 				new File("src/test/resources/executiontest"));
 		startContainer();
 	}
 
-	@After
+	@AfterEach
 	public void after() {
 		destroyRuntime();
 	}

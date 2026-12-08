@@ -32,8 +32,8 @@ import java.io.InputStream;
 import java.text.MessageFormat;
 import java.util.Properties;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class RuntimeMock {
 
@@ -211,8 +211,7 @@ public class RuntimeMock {
 
 	public static void assertServiceResult(ServiceResultState expectedState, Class<?> expectedResultType,
 			ServiceResult result) {
-		assertEquals("Expected service result of type " + expectedResultType + " but was " + result.getClass(),
-				expectedResultType, result.getClass());
+		assertEquals(expectedResultType, result.getClass(), "Expected service result of type " + expectedResultType + " but was " + result.getClass());
 
 		if (!expectedState.equals(result.getState())) {
 			String errorMsg;

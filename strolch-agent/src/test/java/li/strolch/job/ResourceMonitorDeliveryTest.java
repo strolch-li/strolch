@@ -36,11 +36,11 @@ import li.strolch.model.Locator;
 import li.strolch.model.log.LogMessage;
 import li.strolch.model.log.LogSeverity;
 import li.strolch.utils.MailAttachment;
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,7 +53,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static li.strolch.model.Tags.AGENT;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ResourceMonitorDeliveryTest {
 
@@ -64,7 +64,7 @@ public class ResourceMonitorDeliveryTest {
 	private static CapturingMailHandler mail;
 	private static OperationsLog operationsLog;
 
-	@BeforeClass
+	@BeforeAll
 	public static void startRuntime() throws Exception {
 		Path source = Path.of("target", ResourceMonitorDeliveryTest.class.getSimpleName() + "-source");
 		Path config = Files.createDirectories(source.resolve("config"));
@@ -94,18 +94,18 @@ public class ResourceMonitorDeliveryTest {
 		operationsLog = runtime.getContainer().getComponent(OperationsLog.class);
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void stopRuntime() {
 		if (runtime != null)
 			runtime.destroyRuntime();
 	}
 
-	@Before
+	@BeforeEach
 	public void resetMail() {
 		mail.reset();
 	}
 
-	@After
+	@AfterEach
 	public void clearInterrupt() {
 		Thread.interrupted();
 	}
@@ -155,7 +155,7 @@ public class ResourceMonitorDeliveryTest {
 		assertEquals("processCpu", cpu.get("key").getAsString());
 		assertEquals("UNAVAILABLE", cpu.get("status").getAsString());
 		for (String key : List.of("value", "totalBytes", "freeBytes", "usableBytes", "usedBytes"))
-			assertTrue(key, cpu.has(key) && cpu.get(key).isJsonNull());
+			assertTrue(cpu.has(key) && cpu.get(key).isJsonNull(), key);
 		assertFalse(mail.subject.contains("91.5") || mail.text.contains("91.5"));
 		assertFalse(mail.subject.contains("disk:/private") || mail.text.contains("disk:/private"));
 		assertLog("warning", LogSeverity.Warning);
@@ -322,7 +322,7 @@ public class ResourceMonitorDeliveryTest {
 		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
 		while (operationsLog.isQueueNotEmpty() && System.nanoTime() < deadline)
 			Thread.sleep(10);
-		assertTrue("Operations log queue did not drain", operationsLog.isQueueEmpty());
+		assertTrue(operationsLog.isQueueEmpty(), "Operations log queue did not drain");
 	}
 
 	public static class CapturingMailHandler extends MailHandler {

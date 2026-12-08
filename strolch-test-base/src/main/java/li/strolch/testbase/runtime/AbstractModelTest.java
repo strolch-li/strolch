@@ -19,7 +19,7 @@ import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.runtime.StrolchConstants;
 import li.strolch.runtime.privilege.PrivilegeHandler;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -136,7 +136,7 @@ public abstract class AbstractModelTest {
 
 	@Test
 	public void shouldTestDataArchive() throws Exception {
-		org.junit.Assume.assumeTrue("Only run if DataArchive is available", hasDataArchive());
+		org.junit.jupiter.api.Assumptions.assumeTrue(hasDataArchive(), "Only run if DataArchive is available");
 		DataArchiveTestRunner testRunner = new DataArchiveTestRunner(getRuntimeMock(), this.realmName);
 		testRunner.runTestsForDataArchive();
 	}

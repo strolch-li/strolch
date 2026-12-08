@@ -24,8 +24,8 @@ import li.strolch.model.xml.XmlModelSaxReader;
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -47,7 +47,7 @@ public class ModelToSaxTest extends ModelMarshallingTest {
 
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(order);
 		List<Locator> mismatches = parsedOrder.accept(visitor);
-		assertTrue("To DOM and back should equal same Order:\n" + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "To DOM and back should equal same Order:\n" + mismatches);
 
 		return parsedOrder;
 	}
@@ -67,7 +67,7 @@ public class ModelToSaxTest extends ModelMarshallingTest {
 
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(resource);
 		List<Locator> mismatches = parsedResource.accept(visitor);
-		assertTrue("To DOM and back should equal same Resource:\n" + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "To DOM and back should equal same Resource:\n" + mismatches);
 
 		return parsedResource;
 	}
@@ -87,7 +87,7 @@ public class ModelToSaxTest extends ModelMarshallingTest {
 
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(activity);
 		List<Locator> mismatches = parsedActivity.accept(visitor);
-		assertTrue("To DOM and back should equal same Activity:\n" + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "To DOM and back should equal same Activity:\n" + mismatches);
 
 		return parsedActivity;
 	}

@@ -18,21 +18,21 @@ package li.strolch.utils.helper;
 
 import org.hamcrest.Description;
 import org.hamcrest.TypeSafeMatcher;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.Locale;
 import java.util.Properties;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TexHelperTest {
 
 	@Test
 	public void test() {
-		Assume.assumeThat(true, new PdfLatexChecker());
+		Assumptions.assumeTrue(new PdfLatexChecker().matches(true), "validate PDF Latex is installed");
 
 		File texDir = new File("src/test/resources");
 		String templateName = "tex.tpl";

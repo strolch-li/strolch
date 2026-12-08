@@ -23,11 +23,11 @@ import li.strolch.model.json.OrderFromJsonVisitor;
 import li.strolch.model.json.ResourceFromJsonVisitor;
 import li.strolch.model.json.StrolchRootElementToJsonVisitor;
 import li.strolch.model.visitor.StrolchElementDeepEqualsVisitor;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ModelToJsonTest extends ModelMarshallingTest {
 
@@ -40,7 +40,7 @@ public class ModelToJsonTest extends ModelMarshallingTest {
 		Order parsedOrder = order.getClone(true);
 		new OrderFromJsonVisitor().overwriteExisting().fillElement(jsonObject, order);
 		List<Locator> mismatches = parsedOrder.accept(new StrolchElementDeepEqualsVisitor(order));
-		assertTrue("To JSON and back should equal same Order:\n" + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "To JSON and back should equal same Order:\n" + mismatches);
 	}
 
 	@Test
@@ -52,7 +52,7 @@ public class ModelToJsonTest extends ModelMarshallingTest {
 		Resource parsedResource = resource.getClone(true);
 		new ResourceFromJsonVisitor().overwriteExisting().fillElement(jsonObject, resource);
 		List<Locator> mismatches = parsedResource.accept(new StrolchElementDeepEqualsVisitor(resource));
-		assertTrue("To JSON and back should equal same Resource:\n" + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "To JSON and back should equal same Resource:\n" + mismatches);
 	}
 
 	@Test
@@ -64,7 +64,7 @@ public class ModelToJsonTest extends ModelMarshallingTest {
 		Activity parsedResource = activity.getClone(true);
 		new ActivityFromJsonVisitor().overwriteExisting().fillElement(jsonObject, activity);
 		List<Locator> mismatches = parsedResource.accept(new StrolchElementDeepEqualsVisitor(activity));
-		assertTrue("To JSON and back should equal same Activity:\n" + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "To JSON and back should equal same Activity:\n" + mismatches);
 	}
 
 	@Override
@@ -74,7 +74,7 @@ public class ModelToJsonTest extends ModelMarshallingTest {
 
 		Order parsedOrder = new OrderFromJsonVisitor().visit(jsonObject);
 		List<Locator> mismatches = parsedOrder.accept(new StrolchElementDeepEqualsVisitor(order));
-		assertTrue("To JSON and back should equal same Order:\n" + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "To JSON and back should equal same Order:\n" + mismatches);
 
 		return parsedOrder;
 	}
@@ -86,7 +86,7 @@ public class ModelToJsonTest extends ModelMarshallingTest {
 
 		Resource parsedResource = new ResourceFromJsonVisitor().visit(jsonObject);
 		List<Locator> mismatches = parsedResource.accept(new StrolchElementDeepEqualsVisitor(resource));
-		assertTrue("To JSON and back should equal same Resource:\n" + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "To JSON and back should equal same Resource:\n" + mismatches);
 
 		return parsedResource;
 	}
@@ -98,7 +98,7 @@ public class ModelToJsonTest extends ModelMarshallingTest {
 
 		Activity parsedActivity = new ActivityFromJsonVisitor().visit(jsonObject);
 		List<Locator> mismatches = parsedActivity.accept(new StrolchElementDeepEqualsVisitor(activity));
-		assertTrue("To JSON and back should equal same Activity:\n" + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "To JSON and back should equal same Activity:\n" + mismatches);
 
 		return parsedActivity;
 	}

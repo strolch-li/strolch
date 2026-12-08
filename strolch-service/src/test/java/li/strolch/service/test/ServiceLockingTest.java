@@ -24,17 +24,17 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.service.api.*;
 import li.strolch.testbase.runtime.RuntimeMock;
 import org.hamcrest.MatcherAssert;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.hamcrest.CoreMatchers.containsString;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -49,7 +49,7 @@ public class ServiceLockingTest {
 	protected static RuntimeMock runtimeMock;
 	private volatile boolean run;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 
 		File rootPath = new File(RUNTIME_PATH);
@@ -59,7 +59,7 @@ public class ServiceLockingTest {
 		runtimeMock.startContainer();
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		runtimeMock.destroyRuntime();
 	}

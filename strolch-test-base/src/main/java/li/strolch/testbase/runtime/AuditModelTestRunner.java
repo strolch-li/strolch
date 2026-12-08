@@ -33,8 +33,8 @@ import java.util.Date;
 import java.util.List;
 
 import static java.time.ZoneId.systemDefault;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>

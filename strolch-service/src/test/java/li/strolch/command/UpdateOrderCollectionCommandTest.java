@@ -19,13 +19,13 @@ import li.strolch.model.ModelGenerator;
 import li.strolch.model.Order;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.service.api.Command;
-import org.junit.Before;
+import org.junit.jupiter.api.BeforeEach;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import static java.util.stream.Collectors.toList;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -34,7 +34,7 @@ public class UpdateOrderCollectionCommandTest extends AbstractRealmCommandTest {
 
 	private List<Order> orders;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.orders = new ArrayList<>();
 		// we create elements with the same id as already exists!

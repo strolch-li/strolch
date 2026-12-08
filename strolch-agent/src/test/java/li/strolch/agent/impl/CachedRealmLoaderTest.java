@@ -30,7 +30,7 @@ import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.privilege.model.Usage;
 import li.strolch.privilege.model.UserState;
 import li.strolch.privilege.model.internal.PasswordCrypt;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
@@ -45,8 +45,8 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CachedRealmLoaderTest {
 
@@ -75,7 +75,7 @@ public class CachedRealmLoaderTest {
 
 		assertTrue(tracker.maxOpenTransactions.get() <= availableProcessors);
 		if (availableProcessors > 1)
-			assertTrue("Expected overlapping page loads", tracker.maxConcurrentElementQueries.get() > 1);
+			assertTrue(tracker.maxConcurrentElementQueries.get() > 1, "Expected overlapping page loads");
 		assertEquals(List.of("Resources", "Orders", "Activities"), tracker.queriedCategories);
 		assertEquals(expectedPages + 2, tracker.elementQueries.get());
 		assertEquals(resourceCount, tracker.cachedResources.get());
@@ -152,7 +152,7 @@ public class CachedRealmLoaderTest {
 		assertEquals(List.of("Resources", "Orders", "Activities"), tracker.queriedCategories);
 		assertEquals(4, tracker.elementQueries.get());
 		if (supportsPaging && Runtime.getRuntime().availableProcessors() > 1)
-			assertTrue("Expected overlapping type loads", tracker.maxConcurrentElementQueries.get() > 1);
+			assertTrue(tracker.maxConcurrentElementQueries.get() > 1, "Expected overlapping type loads");
 		assertEquals(0, tracker.categoryBarrierViolations.get());
 		assertEquals(2, tracker.cachedResources.get());
 		assertTrue(realm.getResourceMap().hasElement(null, "ResourcesTypeA", "ResourcesTypeAId"));

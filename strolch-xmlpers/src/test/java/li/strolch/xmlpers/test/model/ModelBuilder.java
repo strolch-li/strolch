@@ -15,7 +15,7 @@
  */
 package li.strolch.xmlpers.test.model;
 
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -75,46 +75,46 @@ public class ModelBuilder {
 	}
 
 	public static void assertBook(Book book) {
-		Assert.assertNotNull(book);
-		Assert.assertEquals(BOOK_ID, book.getId().longValue());
-		Assert.assertEquals(BOOK_TITLE, book.getTitle());
-		Assert.assertEquals(BOOK_AUTHOR, book.getAuthor());
-		Assert.assertEquals(BOOK_PRESS_1, book.getPress());
-		Assert.assertEquals(BOOK_PRICE, book.getPrice(), 0.0);
+		Assertions.assertNotNull(book);
+		Assertions.assertEquals(BOOK_ID, book.getId().longValue());
+		Assertions.assertEquals(BOOK_TITLE, book.getTitle());
+		Assertions.assertEquals(BOOK_AUTHOR, book.getAuthor());
+		Assertions.assertEquals(BOOK_PRESS_1, book.getPress());
+		Assertions.assertEquals(BOOK_PRICE, book.getPrice(), 0.0);
 	}
 
 	public static void assertBookUpdated(Book book) {
-		Assert.assertNotNull(book);
-		Assert.assertEquals(BOOK_ID, book.getId().longValue());
-		Assert.assertEquals(BOOK_TITLE, book.getTitle());
-		Assert.assertEquals(BOOK_AUTHOR, book.getAuthor());
-		Assert.assertEquals(BOOK_PRESS_2, book.getPress());
-		Assert.assertEquals(BOOK_PRICE, book.getPrice(), 0.0);
+		Assertions.assertNotNull(book);
+		Assertions.assertEquals(BOOK_ID, book.getId().longValue());
+		Assertions.assertEquals(BOOK_TITLE, book.getTitle());
+		Assertions.assertEquals(BOOK_AUTHOR, book.getAuthor());
+		Assertions.assertEquals(BOOK_PRESS_2, book.getPress());
+		Assertions.assertEquals(BOOK_PRICE, book.getPrice(), 0.0);
 	}
 
 	public static void assertResource(MyModel resource) {
-		Assert.assertNotNull(resource);
-		Assert.assertEquals(RES_ID, resource.getId());
-		Assert.assertEquals(RES_NAME, resource.getName());
-		Assert.assertEquals(RES_TYPE, resource.getType());
+		Assertions.assertNotNull(resource);
+		Assertions.assertEquals(RES_ID, resource.getId());
+		Assertions.assertEquals(RES_NAME, resource.getName());
+		Assertions.assertEquals(RES_TYPE, resource.getType());
 		MyParameter param = resource.getParameterBy(PARAM_ID);
-		Assert.assertNotNull(param);
-		Assert.assertEquals(PARAM_ID, param.getId());
-		Assert.assertEquals(PARAM_NAME, param.getName());
-		Assert.assertEquals(PARAM_TYPE, param.getType());
-		Assert.assertEquals(PARAM_VALUE_1, param.getValue());
+		Assertions.assertNotNull(param);
+		Assertions.assertEquals(PARAM_ID, param.getId());
+		Assertions.assertEquals(PARAM_NAME, param.getName());
+		Assertions.assertEquals(PARAM_TYPE, param.getType());
+		Assertions.assertEquals(PARAM_VALUE_1, param.getValue());
 	}
 
 	public static void assertResourceUpdated(MyModel resource) {
-		Assert.assertNotNull(resource);
-		Assert.assertEquals(RES_ID, resource.getId());
-		Assert.assertEquals(RES_NAME_MODIFIED, resource.getName());
-		Assert.assertEquals(RES_TYPE, resource.getType());
+		Assertions.assertNotNull(resource);
+		Assertions.assertEquals(RES_ID, resource.getId());
+		Assertions.assertEquals(RES_NAME_MODIFIED, resource.getName());
+		Assertions.assertEquals(RES_TYPE, resource.getType());
 		MyParameter param = resource.getParameterBy(PARAM_ID);
-		Assert.assertNotNull(param);
-		Assert.assertEquals(PARAM_ID, param.getId());
-		Assert.assertEquals(PARAM_NAME, param.getName());
-		Assert.assertEquals(PARAM_TYPE, param.getType());
-		Assert.assertEquals(PARAM_VALUE_2, param.getValue());
+		Assertions.assertNotNull(param);
+		Assertions.assertEquals(PARAM_ID, param.getId());
+		Assertions.assertEquals(PARAM_NAME, param.getName());
+		Assertions.assertEquals(PARAM_TYPE, param.getType());
+		Assertions.assertEquals(PARAM_VALUE_2, param.getValue());
 	}
 }

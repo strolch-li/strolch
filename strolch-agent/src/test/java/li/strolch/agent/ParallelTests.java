@@ -23,9 +23,9 @@ import li.strolch.model.ModelGenerator;
 import li.strolch.model.StrolchElement;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.privilege.model.Certificate;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,7 +46,7 @@ public class ParallelTests {
 	private static RuntimeMock runtimeMock;
 	private static Certificate cert;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		runtimeMock = new RuntimeMock(TARGET_PATH, SOURCE_PATH).mockRuntime();
 		runtimeMock.startContainer();
@@ -65,7 +65,7 @@ public class ParallelTests {
 		}
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (cert != null)
 			runtimeMock.getPrivilegeHandler().invalidate(cert);

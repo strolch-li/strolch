@@ -16,18 +16,18 @@
 
 package li.strolch.utils.collections;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ImmutableMapOfSetsTest {
 
 	private MapOfSets<String, Integer> mapOfSets;
 
-	@Before
+	@BeforeEach
 	public void setUp() {
 		MapOfSets<String, Integer> mapOfSets = new MapOfSets<>();
 		mapOfSets.addSet("Key1", Set.of(1, 2, 3));
@@ -35,46 +35,49 @@ public class ImmutableMapOfSetsTest {
 		this.mapOfSets = MapOfSets.copyOf(mapOfSets);
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testAddAllWhenImmutable_ShouldThrowException() {
-		MapOfSets<String, Integer> otherMap = new MapOfSets<>();
-		otherMap.addSet("Key1", Set.of(1, 2, 3));
-		this.mapOfSets.addAll(otherMap);
+		assertThrows(UnsupportedOperationException.class, () -> {
+			MapOfSets<String, Integer> otherMap = new MapOfSets<>();
+			otherMap.addSet("Key1", Set.of(1, 2, 3));
+			this.mapOfSets.addAll(otherMap);
+		});
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testAddElementWhenImmutable_ShouldThrowException() {
-		this.mapOfSets.addElement("Key1", 1);
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfSets.addElement("Key1", 1));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testAddListWhenImmutable_ShouldThrowException() {
-		this.mapOfSets.addSet("Key1", Set.of(1, 2, 3));
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfSets.addSet("Key1", Set.of(1, 2, 3)));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testRemoveElementWhenImmutable_ShouldThrowException() {
-		this.mapOfSets.removeElement("Key1", 1);
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfSets.removeElement("Key1", 1));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testRemoveListWhenImmutable_ShouldThrowException() {
-		this.mapOfSets.removeSet("Key1");
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfSets.removeSet("Key1"));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testClearWhenImmutable_ShouldThrowException() {
-		this.mapOfSets.clear();
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfSets.clear());
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testComputeIfAbsentWhenImmutable_ShouldThrowException() {
-		this.mapOfSets.computeIfAbsent("Key1", _ -> Set.of(1, 2, 3));
+		assertThrows(UnsupportedOperationException.class,
+				() -> this.mapOfSets.computeIfAbsent("Key1", _ -> Set.of(1, 2, 3)));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testGetSetThenAddWhenImmutable_ShouldThrowException() {
-		this.mapOfSets.getSet("Key1").add(2);
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfSets.getSet("Key1").add(2));
 	}
 
 	@Test

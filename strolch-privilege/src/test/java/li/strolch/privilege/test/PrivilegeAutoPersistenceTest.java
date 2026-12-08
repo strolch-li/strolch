@@ -21,10 +21,10 @@ import li.strolch.privilege.model.Group;
 import li.strolch.privilege.model.RoleRep;
 import li.strolch.privilege.model.UserRep;
 import li.strolch.privilege.model.UserState;
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -34,26 +34,26 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class PrivilegeAutoPersistenceTest extends AbstractPrivilegeTest {
 
 	private static final String TARGET_DST = PrivilegeAutoPersistenceTest.class.getSimpleName();
 	private static final String BASE_PATH = "target/" + TARGET_DST;
 
-	@Before
+	@BeforeEach
 	public void init() {
 		removeConfigs(TARGET_DST);
 		prepareConfigs(TARGET_DST, "PrivilegeConfig.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
 				"PrivilegeRoles.xml");
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void destroy() {
 		removeConfigs(TARGET_DST);
 	}
 
-	@After
+	@AfterEach
 	public void cleanup() {
 		logout();
 	}
@@ -69,7 +69,7 @@ public class PrivilegeAutoPersistenceTest extends AbstractPrivilegeTest {
 		Path tokensFile = Path.of(BASE_PATH, "PrivilegeTokens.xml");
 		assertThrows(AccessDeniedException.class,
 				() -> this.privilegeHandler.persist(this.ctx.getCertificate()));
-		assertTrue("Authentication should persist user history", Files.readString(usersFile).contains("<LastLogin>"));
+		assertTrue(Files.readString(usersFile).contains("<LastLogin>"), "Authentication should persist user history");
 
 		var certificate = this.ctx.getCertificate();
 		UserRep user = new UserRep(null, "autopersist", "Auto", "Persist", UserState.ENABLED, Set.of(),
@@ -121,8 +121,7 @@ public class PrivilegeAutoPersistenceTest extends AbstractPrivilegeTest {
 		login("admin", "admin".toCharArray());
 
 		Path usersFile = Path.of(BASE_PATH, "PrivilegeUsers.xml");
-		assertFalse("Authentication should not persist user history when disabled",
-				Files.readString(usersFile).contains("<LastLogin>"));
+		assertFalse(Files.readString(usersFile).contains("<LastLogin>"), "Authentication should not persist user history when disabled");
 		UserRep user = new UserRep(null, "notpersisted", "Not", "Persisted", UserState.ENABLED, Set.of(),
 				Set.of("AppUser"), Locale.US, Map.of(), null);
 		this.privilegeHandler.addUser(this.ctx.getCertificate(), user, null);

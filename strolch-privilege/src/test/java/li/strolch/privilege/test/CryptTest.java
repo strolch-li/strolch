@@ -18,22 +18,22 @@ package li.strolch.privilege.test;
 
 import li.strolch.privilege.handler.DefaultEncryptionHandler;
 import li.strolch.privilege.model.internal.PasswordCrypt;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static li.strolch.privilege.base.PrivilegeConstants.*;
 import static li.strolch.privilege.helper.XmlConstants.*;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class CryptTest {
 
 	private static DefaultEncryptionHandler encryptionHandler;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		Map<String, String> parameterMap = new HashMap<>();
 		parameterMap.put(PARAM_HASH_ALGORITHM, DEFAULT_ALGORITHM);

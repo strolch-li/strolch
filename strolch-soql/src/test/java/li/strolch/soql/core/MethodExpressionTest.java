@@ -25,12 +25,12 @@ import li.strolch.soql.core.expresssion.ChainedMethodExpression;
 import li.strolch.soql.core.expresssion.MethodArgumentDeclaration;
 import li.strolch.soql.core.expresssion.MethodExpression;
 import li.strolch.soql.core.expresssion.ParameterReference;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author msmock

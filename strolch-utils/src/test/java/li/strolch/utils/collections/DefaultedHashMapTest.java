@@ -15,12 +15,12 @@
  */
 package li.strolch.utils.collections;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Robert von Burg &lt;eitch@eitchnet.ch&gt;
@@ -29,7 +29,7 @@ public class DefaultedHashMapTest {
 
 	private Map<String, String> map;
 
-	@Before
+	@BeforeEach
 	public void setUp() {
 		this.map = new DefaultedHashMap<>("foobar");
 		this.map.put("foo", "foofoo");

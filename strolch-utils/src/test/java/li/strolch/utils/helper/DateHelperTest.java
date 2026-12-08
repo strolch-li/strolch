@@ -16,19 +16,19 @@
 
 package li.strolch.utils.helper;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
 import java.util.ResourceBundle;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class DateHelperTest {
 
 	private Locale locale;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.locale = new Locale("de", "CH");
 	}

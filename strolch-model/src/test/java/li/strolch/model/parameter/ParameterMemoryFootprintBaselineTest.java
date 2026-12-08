@@ -17,7 +17,7 @@ package li.strolch.model.parameter;
 
 import li.strolch.model.ParameterBag;
 import li.strolch.model.Resource;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.openjdk.jol.info.GraphLayout;
 
 import java.time.ZoneOffset;
@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Opt-in baseline for the current generic Parameter model memory footprint.
@@ -46,7 +46,7 @@ public class ParameterMemoryFootprintBaselineTest {
 
 	@Test
 	public void runBaseline() {
-		assumeTrue("Enable with -D" + ENABLED_PROPERTY + "=true", Boolean.getBoolean(ENABLED_PROPERTY));
+		assumeTrue(Boolean.getBoolean(ENABLED_PROPERTY), "Enable with -D" + ENABLED_PROPERTY + "=true");
 
 		int resourceCount = Integer.getInteger(RESOURCE_COUNT_PROPERTY, DEFAULT_RESOURCE_COUNT);
 		int operations = Integer.getInteger(OPERATIONS_PROPERTY, DEFAULT_OPERATIONS);

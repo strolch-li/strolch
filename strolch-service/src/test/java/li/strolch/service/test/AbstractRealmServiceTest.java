@@ -26,8 +26,8 @@ import li.strolch.service.XmlImportModelService;
 import li.strolch.service.api.*;
 import li.strolch.testbase.runtime.RuntimeMock;
 import li.strolch.utils.Version;
-import org.junit.After;
-import org.junit.Before;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.postgresql.Driver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,7 +62,7 @@ public abstract class AbstractRealmServiceTest<T extends ServiceArgument, U exte
 		return "test";
 	}
 
-	@Before
+	@BeforeEach
 	public void beforeSuper() throws Exception {
 		dropSchema(getClass().getSimpleName(), "jdbc:postgresql://localhost/cacheduserdb", "cacheduser", "test");
 		dropSchema(getClass().getSimpleName(), "jdbc:postgresql://localhost/cacheduserauditsversioningdb",
@@ -81,7 +81,7 @@ public abstract class AbstractRealmServiceTest<T extends ServiceArgument, U exte
 		importFromXml(REALM_CACHED_AUDITS_VERSIONING, this.certificate, getServiceHandler());
 	}
 
-	@After
+	@AfterEach
 	public void afterSuper() {
 		if (this.runtimeMock != null)
 			this.runtimeMock.destroyRuntime();
