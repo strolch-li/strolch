@@ -20,13 +20,13 @@ import li.strolch.model.Order;
 import li.strolch.model.Tags;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.service.api.Command;
-import org.junit.Before;
+import org.junit.jupiter.api.BeforeEach;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -35,7 +35,7 @@ public class RemoveOrderCollectionCommandTest extends AbstractRealmCommandTest {
 
 	private List<Locator> locators;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.locators = new ArrayList<>();
 		this.locators.add(Locator.newBuilder(Tags.ORDER, "TestType", "@1").build());

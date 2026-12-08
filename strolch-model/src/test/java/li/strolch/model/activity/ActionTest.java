@@ -20,8 +20,8 @@ import li.strolch.model.timevalue.IValueChange;
 import li.strolch.model.timevalue.impl.IntegerValue;
 import li.strolch.model.timevalue.impl.ValueChange;
 import li.strolch.model.xml.StrolchElementToDomVisitor;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -38,7 +38,7 @@ import java.io.StringWriter;
 
 import static li.strolch.model.ModelGenerator.*;
 import static li.strolch.utils.helper.XmlHelper.getDocumentBuilder;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class ActionTest {
 
@@ -49,7 +49,7 @@ public class ActionTest {
 	/**
 	 * initialize the resources with states and the activity with 2 actions.
 	 */
-	@Before
+	@BeforeEach
 	public void init() {
 		// create action
 		this.action = new Action("action_1", "Action 1", "Use");

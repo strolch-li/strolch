@@ -28,7 +28,7 @@ import li.strolch.runtime.sessions.StrolchSessionHandler;
 import li.strolch.runtime.sessions.UserSession;
 import org.glassfish.jersey.internal.MapPropertiesDelegate;
 import org.glassfish.jersey.server.ContainerRequest;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.net.URI;
 import java.security.Principal;
@@ -41,7 +41,7 @@ import java.util.Set;
 
 import static li.strolch.rest.StrolchRestfulConstants.STROLCH_CERTIFICATE;
 import static li.strolch.rest.StrolchRestfulConstants.STROLCH_REQUEST_SOURCE;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class AuthenticationRequestFilterTest {
 

@@ -18,13 +18,13 @@ package li.strolch.xmlpers.test;
 import li.strolch.xmlpers.api.*;
 import li.strolch.xmlpers.objref.ObjectReferenceCache;
 import li.strolch.xmlpers.test.model.MyModel;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.Properties;
 
 import static li.strolch.xmlpers.test.model.ModelBuilder.*;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -36,7 +36,7 @@ public class FileDaoTest extends AbstractPersistenceTest {
 	private static final boolean VERBOSE = true;
 	private static final boolean ALLOW_OVERWRITE_ON_CREATE = false;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		cleanPath(TEST_PATH);
 	}

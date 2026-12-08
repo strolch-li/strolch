@@ -21,7 +21,7 @@ import li.strolch.service.api.ServiceArgument;
 import li.strolch.service.api.ServiceResult;
 import li.strolch.service.test.AbstractRealmServiceTest;
 import li.strolch.testbase.runtime.LogMessagesTestRunner;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class OperationsLogTest extends AbstractRealmServiceTest<ServiceArgument, ServiceResult> {
 

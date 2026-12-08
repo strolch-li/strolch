@@ -18,11 +18,11 @@ package li.strolch.model.activity;
 
 import li.strolch.model.ModelGenerator;
 import li.strolch.model.State;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class StateTest {
 
@@ -34,7 +34,7 @@ public class StateTest {
 	private Action subSubAction1;
 	private Action subSubAction2;
 
-	@Before
+	@BeforeEach
 	public void before() {
 
 		this.activity = ModelGenerator.createActivity("1", "Activity 1", "ToStock", TimeOrdering.SERIES);

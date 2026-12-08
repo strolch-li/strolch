@@ -17,7 +17,7 @@ package li.strolch.service;
 
 import li.strolch.service.api.Service;
 import li.strolch.service.test.AbstractRealmServiceTest;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>

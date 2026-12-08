@@ -19,14 +19,14 @@ import li.strolch.model.timevalue.impl.AString;
 import li.strolch.model.timevalue.impl.StringSetValue;
 import li.strolch.model.timevalue.impl.TimeVariable;
 import li.strolch.model.timevalue.impl.ValueChange;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Basic tests for a {@link TimeVariable} with {@link StringValue}.
@@ -45,7 +45,7 @@ public class StringTimeVariableTest {
 
 	private final Map<Long, StringSetValue> testSets = new HashMap<>();
 
-	@Before
+	@BeforeEach
 	public void init() {
 		this.timeVariable = new TimeVariable<>();
 		for (long i = 0L; i < MAX; i += STEP) {

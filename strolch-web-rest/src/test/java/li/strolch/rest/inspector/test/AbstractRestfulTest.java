@@ -39,8 +39,8 @@ import org.glassfish.jersey.test.TestProperties;
 import org.glassfish.jersey.test.spi.TestContainer;
 import org.glassfish.jersey.test.spi.TestContainerException;
 import org.glassfish.jersey.test.spi.TestContainerFactory;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,9 +51,9 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.logging.Level;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -68,8 +68,8 @@ public abstract class AbstractRestfulTest extends JerseyTest {
 	private static final String CONFIG_SRC = "src/test/resources/withPrivilegeRuntime";
 	private static RuntimeMock runtimeMock;
 
-	@BeforeClass
-	public static void beforeClass() throws IllegalArgumentException {
+	@BeforeAll
+	public static void startSharedRuntime() throws IllegalArgumentException {
 		File rootPath = new File(RUNTIME_PATH);
 		File configSrc = new File(CONFIG_SRC);
 		runtimeMock = new RuntimeMock();
@@ -77,8 +77,8 @@ public abstract class AbstractRestfulTest extends JerseyTest {
 		runtimeMock.startContainer();
 	}
 
-	@AfterClass
-	public static void afterClass() {
+	@AfterAll
+	public static void stopSharedRuntime() {
 		runtimeMock.destroyRuntime();
 	}
 

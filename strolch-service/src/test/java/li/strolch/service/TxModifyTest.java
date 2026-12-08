@@ -24,12 +24,12 @@ import li.strolch.service.api.Service;
 import li.strolch.service.api.ServiceArgument;
 import li.strolch.service.api.ServiceResult;
 import li.strolch.service.test.AbstractRealmServiceTest;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertSame;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 public class TxModifyTest extends AbstractRealmServiceTest<ServiceArgument, ServiceResult> {
 
@@ -92,15 +92,15 @@ public class TxModifyTest extends AbstractRealmServiceTest<ServiceArgument, Serv
 				// search for all cars
 				List<Resource> cars = new ResourceSearch().types(type).search(tx).cloneIfReadOnly().toList();
 				assertEquals(1, cars.size());
-				assertSame("We didn't get the same car!", car001, cars.getFirst());
+				assertSame(car001, cars.getFirst(), "We didn't get the same car!");
 
 				// also validate get returns the same instance
 				Resource carByGet = tx.getResourceBy(type, id, true);
-				assertSame("We didn't get the same car!", car001, carByGet);
+				assertSame(car001, carByGet, "We didn't get the same car!");
 
 				// also validate find returns the same instance
 				Resource carByFind = tx.findElement(car001.getLocator());
-				assertSame("We didn't get the same car!", car001, carByFind);
+				assertSame(car001, carByFind, "We didn't get the same car!");
 
 				tx.commitOnClose();
 			}
@@ -145,7 +145,7 @@ public class TxModifyTest extends AbstractRealmServiceTest<ServiceArgument, Serv
 			// now make sure the element was not changed
 			try (StrolchTransaction tx = openTx(arg.realm)) {
 				Resource car001 = tx.getResourceBy(type, id, true);
-				assertEquals("Expected name not to be changed in rollback of TX!", id, car001.getName());
+				assertEquals(id, car001.getName(), "Expected name not to be changed in rollback of TX!");
 			}
 
 			return ServiceResult.success();

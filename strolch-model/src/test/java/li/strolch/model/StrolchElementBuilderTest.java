@@ -22,7 +22,7 @@ import li.strolch.model.activity.IActivityElement;
 import li.strolch.model.activity.TimeOrdering;
 import li.strolch.model.builder.StrolchElementBuilder;
 import li.strolch.utils.collections.MapOfMaps;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,7 +33,7 @@ import java.util.Map;
 
 import static li.strolch.model.StrolchModelConstants.PolicyConstants.BAG_OBJECTIVES;
 import static li.strolch.model.StrolchModelConstants.TEMPLATE;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class StrolchElementBuilderTest {
 

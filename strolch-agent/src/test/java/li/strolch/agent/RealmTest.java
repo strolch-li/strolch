@@ -24,14 +24,14 @@ import li.strolch.model.Resource;
 import li.strolch.model.activity.Activity;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.privilege.model.Certificate;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
 import static li.strolch.agent.ComponentContainerTest.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -86,12 +86,9 @@ public class RealmTest {
 	}
 
 	private static void assertElements(int expectedCount, StrolchTransaction tx) {
-		assertEquals("Expected " + expectedCount + " resources in realm " + tx.getRealmName(), expectedCount,
-				tx.getResourceCount());
-		assertEquals("Expected " + expectedCount + " orders in realm " + tx.getRealmName(), expectedCount,
-				tx.getOrderCount());
-		assertEquals("Expected " + expectedCount + " activities in realm " + tx.getRealmName(), expectedCount,
-				tx.getActivityCount());
+		assertEquals(expectedCount, tx.getResourceCount(), "Expected " + expectedCount + " resources in realm " + tx.getRealmName());
+		assertEquals(expectedCount, tx.getOrderCount(), "Expected " + expectedCount + " orders in realm " + tx.getRealmName());
+		assertEquals(expectedCount, tx.getActivityCount(), "Expected " + expectedCount + " activities in realm " + tx.getRealmName());
 	}
 
 	public static void testRealms(StrolchAgent agent) {

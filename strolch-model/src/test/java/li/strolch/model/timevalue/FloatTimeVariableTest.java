@@ -18,13 +18,13 @@ package li.strolch.model.timevalue;
 import li.strolch.model.timevalue.impl.FloatValue;
 import li.strolch.model.timevalue.impl.TimeVariable;
 import li.strolch.model.timevalue.impl.ValueChange;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.SortedSet;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Basic tests for a {@link TimeVariable} with {@link FloatValue}.
@@ -42,7 +42,7 @@ public class FloatTimeVariableTest {
 	/**
 	 * set the values ascending with a difference of STEP
 	 */
-	@Before
+	@BeforeEach
 	public void init() {
 		this.timeVariable = new TimeVariable<>();
 		for (long i = 0; i < MAX; i += STEP) {

@@ -23,13 +23,13 @@ import li.strolch.runtime.StrolchConstants;
 import li.strolch.runtime.privilege.PrivilegeHandler;
 import li.strolch.testbase.runtime.RuntimeMock;
 import li.strolch.utils.helper.FileHelper;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class ExistingDbTest {
 
@@ -39,7 +39,7 @@ public class ExistingDbTest {
 
 	protected static RuntimeMock runtimeMock;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 
 		File rootPath = new File(RUNTIME_PATH);
@@ -59,7 +59,7 @@ public class ExistingDbTest {
 		runtimeMock.startContainer();
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		runtimeMock.destroyRuntime();
 	}
@@ -74,10 +74,10 @@ public class ExistingDbTest {
 				.getRealm(StrolchConstants.DEFAULT_REALM)
 				.openTx(certificate, TEST, true)) {
 			Resource resource = tx.getResourceBy("MyType", "@1"); //$NON-NLS-2$
-			assertNotNull("Should be able to read existing element from db", resource);
+			assertNotNull(resource, "Should be able to read existing element from db");
 
 			Order order = tx.getOrderBy("MyType", "@1");//$NON-NLS-2$
-			assertNotNull("Should be able to read existing element from db", order);
+			assertNotNull(order, "Should be able to read existing element from db");
 		}
 	}
 }

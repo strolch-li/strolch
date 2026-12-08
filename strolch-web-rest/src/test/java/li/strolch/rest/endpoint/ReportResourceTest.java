@@ -27,21 +27,21 @@ import li.strolch.report.ReportConstants;
 import li.strolch.rest.inspector.test.AbstractRestfulTest;
 import li.strolch.testbase.runtime.RuntimeMock;
 import org.glassfish.jersey.server.ResourceConfig;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
 import static li.strolch.rest.StrolchRestfulConstants.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ReportResourceTest extends AbstractRestfulTest {
 
 	private static final String RUNTIME_PATH = "target/ReportResourceTest/";
 	private static final String CONFIG_SRC = "src/test/resources/reporttest";
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() throws IllegalArgumentException {
 		File rootPath = new File(RUNTIME_PATH);
 		File configSrc = new File(CONFIG_SRC);
@@ -50,7 +50,7 @@ public class ReportResourceTest extends AbstractRestfulTest {
 		runtimeMock.startContainer();
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		RuntimeMock runtimeMock = new RuntimeMock();
 		runtimeMock.mockRuntime(new File(RUNTIME_PATH), new File(CONFIG_SRC));
@@ -221,10 +221,10 @@ public class ReportResourceTest extends AbstractRestfulTest {
 				.header("Authorization", authToken)
 				.post(Entity.json(query.toString()))) {
 			assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
-			assertTrue("Media type should start with text/csv", response.getMediaType().toString().startsWith(TEXT_CSV));
+			assertTrue(response.getMediaType().toString().startsWith(TEXT_CSV), "Media type should start with text/csv");
 			byte[] responseBytes = response.readEntity(byte[].class);
 			assertNotNull(responseBytes);
-			assertTrue("Response should not be empty", responseBytes.length > 3);
+			assertTrue(responseBytes.length > 3, "Response should not be empty");
 
 			// Check for UTF-8 BOM: 0xEF, 0xBB, 0xBF
 			assertEquals((byte) 0xEF, responseBytes[0]);
@@ -235,8 +235,7 @@ public class ReportResourceTest extends AbstractRestfulTest {
 			assertFalse(csv.isEmpty());
 
 			String[] lines = csv.split("\n");
-			assertTrue("CSV should have at least 2 lines (header + 1 data line), but was: " + lines.length,
-					lines.length >= 2);
+			assertTrue(lines.length >= 2, "CSV should have at least 2 lines (header + 1 data line), but was: " + lines.length);
 
 			// Check header
 			assertTrue(lines[0].contains("product"));

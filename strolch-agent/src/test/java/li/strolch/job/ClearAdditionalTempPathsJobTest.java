@@ -25,9 +25,9 @@ import li.strolch.agent.api.StrolchAgent;
 import li.strolch.runtime.configuration.RuntimeConfiguration;
 import li.strolch.utils.helper.FileHelper;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
@@ -40,13 +40,13 @@ import java.util.Map;
 import java.util.Set;
 
 import static li.strolch.runtime.configuration.RuntimeConfiguration.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ClearAdditionalTempPathsJobTest {
 
 	private File targetPath;
 
-	@Before
+	@BeforeEach
 	public void setUp() {
 		targetPath = new File("target/" + ClearAdditionalTempPathsJobTest.class.getSimpleName());
 		if (targetPath.exists())
@@ -55,7 +55,7 @@ public class ClearAdditionalTempPathsJobTest {
 			fail("Failed to create target path " + targetPath.getAbsolutePath());
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() {
 		deleteRecursive(targetPath);
 	}
@@ -136,9 +136,9 @@ public class ClearAdditionalTempPathsJobTest {
 			}
 
 			// Verify (default retention is P7D)
-			assertFalse("Old file should be deleted", oldFile.exists());
-			assertTrue("New file should still exist", newFile.exists());
-			assertTrue("Prefix dir should still exist", prefixDir.exists());
+			assertFalse(oldFile.exists(), "Old file should be deleted");
+			assertTrue(newFile.exists(), "New file should still exist");
+			assertTrue(prefixDir.exists(), "Prefix dir should still exist");
 		}
 	}
 
@@ -171,9 +171,9 @@ public class ClearAdditionalTempPathsJobTest {
 			job.execute(null);
 
 			// Verify: old file and sub directory should be deleted, but context directory must remain
-			assertFalse("Old file should be deleted", oldFile.exists());
-			assertFalse("Empty sub directory should be deleted", subDir.exists());
-			assertTrue("Context path should still exist even when empty", contextDir.exists());
+			assertFalse(oldFile.exists(), "Old file should be deleted");
+			assertFalse(subDir.exists(), "Empty sub directory should be deleted");
+			assertTrue(contextDir.exists(), "Context path should still exist even when empty");
 		}
 	}
 
@@ -211,9 +211,9 @@ public class ClearAdditionalTempPathsJobTest {
 			job.execute(null);
 
 			// Verify: old2 and old3 should be kept because keep=2 (and they are newer than old1)
-			assertFalse("old1 should be deleted (oldest)", old1.exists());
-			assertTrue("old2 should be kept (one of the 2 newest)", old2.exists());
-			assertTrue("old3 should be kept (one of the 2 newest)", old3.exists());
+			assertFalse(old1.exists(), "old1 should be deleted (oldest)");
+			assertTrue(old2.exists(), "old2 should be kept (one of the 2 newest)");
+			assertTrue(old3.exists(), "old3 should be kept (one of the 2 newest)");
 		}
 	}
 
@@ -260,8 +260,8 @@ public class ClearAdditionalTempPathsJobTest {
 			job.execute(null);
 
 			// Verify: old2 should be kept because keep=1
-			assertFalse("old1 should be deleted (oldest)", old1.exists());
-			assertTrue("old2 should be kept (newest)", old2.exists());
+			assertFalse(old1.exists(), "old1 should be deleted (oldest)");
+			assertTrue(old2.exists(), "old2 should be kept (newest)");
 		}
 	}
 
@@ -290,7 +290,7 @@ public class ClearAdditionalTempPathsJobTest {
 			}
 
 			// Verify: old file should still exist because we are in simulation mode
-			assertTrue("old file should still exist in simulation mode", oldFile.exists());
+			assertTrue(oldFile.exists(), "old file should still exist in simulation mode");
 		}
 	}
 
@@ -329,9 +329,9 @@ public class ClearAdditionalTempPathsJobTest {
 				assertNoPerItemRemovalMessages(messages);
 			}
 
-			assertTrue("Prefix file should remain in simulation mode", oldPrefixFile.exists());
-			assertTrue("Root file should remain in simulation mode", oldRootFile.exists());
-			assertTrue("Empty directory should remain in simulation mode", emptyDirectory.exists());
+			assertTrue(oldPrefixFile.exists(), "Prefix file should remain in simulation mode");
+			assertTrue(oldRootFile.exists(), "Root file should remain in simulation mode");
+			assertTrue(emptyDirectory.exists(), "Empty directory should remain in simulation mode");
 		}
 	}
 
@@ -363,8 +363,8 @@ public class ClearAdditionalTempPathsJobTest {
 				assertNoPerItemRemovalMessages(messages);
 			}
 
-			assertTrue("File should remain in simulation mode", oldFile.exists());
-			assertTrue("Empty directory should remain in simulation mode", emptyDirectory.exists());
+			assertTrue(oldFile.exists(), "File should remain in simulation mode");
+			assertTrue(emptyDirectory.exists(), "Empty directory should remain in simulation mode");
 		}
 	}
 
@@ -401,7 +401,7 @@ public class ClearAdditionalTempPathsJobTest {
 				assertTrue(logs.messages().stream().anyMatch(message -> message.contains(expectedSize)));
 			}
 
-			assertFalse("Old file in custom temp path should be deleted", oldFile.exists());
+			assertFalse(oldFile.exists(), "Old file in custom temp path should be deleted");
 		}
 	}
 

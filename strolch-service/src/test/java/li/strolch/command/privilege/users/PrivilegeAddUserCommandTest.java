@@ -24,8 +24,8 @@ import li.strolch.service.privilege.users.PrivilegeAddUserCommand;
 
 import java.util.*;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>

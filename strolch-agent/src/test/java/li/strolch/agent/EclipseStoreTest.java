@@ -25,10 +25,10 @@ import org.eclipse.store.afs.nio.types.NioFileSystem;
 import org.eclipse.store.storage.embedded.types.EmbeddedStorageFoundation;
 import org.eclipse.store.storage.embedded.types.EmbeddedStorageManager;
 import org.eclipse.store.storage.types.*;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,9 +43,9 @@ import java.util.stream.Stream;
 
 import static li.strolch.model.ModelGenerator.*;
 import static li.strolch.utils.helper.StringHelper.generateId;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@Ignore("Test on how to use EclipseStore")
+@Disabled("Test on how to use EclipseStore")
 public class EclipseStoreTest {
 
 	private static final Logger log = LoggerFactory.getLogger(EclipseStoreTest.class);
@@ -61,7 +61,7 @@ public class EclipseStoreTest {
 	public static final String TRIKE = "Trike";
 	private static final String[] TYPES = new String[]{CAR, BICYCLE, MOTORBIKE, E_BIKE, TRIKE};
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		log.info("Starting storage manager...");
 		long start = System.currentTimeMillis();
@@ -71,7 +71,7 @@ public class EclipseStoreTest {
 		log.info(SystemHelper.getMemorySummary());
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		storageManager.shutdown();
 	}

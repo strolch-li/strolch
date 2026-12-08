@@ -23,10 +23,10 @@ import li.strolch.xmlpers.api.PersistenceConstants;
 import li.strolch.xmlpers.api.PersistenceTransaction;
 import li.strolch.xmlpers.objref.IdOfSubTypeRef;
 import li.strolch.xmlpers.test.model.MyModel;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,8 +37,8 @@ import java.util.concurrent.Future;
 
 import static li.strolch.xmlpers.test.impl.TestConstants.TYPE_RES;
 import static li.strolch.xmlpers.test.model.ModelBuilder.*;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -52,19 +52,19 @@ public class LockingTest extends AbstractPersistenceTest {
 	private long waitForWorkersTime;
 	private boolean run;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		cleanPath(BASE_PATH);
 		executorPool = new ExecutorPool();
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (executorPool != null)
 			executorPool.destroy();
 	}
 
-	@Before
+	@BeforeEach
 	public void before() {
 		Properties properties = new Properties();
 		properties.setProperty(PersistenceConstants.PROP_XML_IO_MOD, IoMode.DOM.name());
@@ -90,7 +90,7 @@ public class LockingTest extends AbstractPersistenceTest {
 		}
 
 		int nrOfSuccess = runWorkers(workers);
-		assertEquals("All threads should be able to perform the TX!", 5, nrOfSuccess);
+		assertEquals(5, nrOfSuccess, "All threads should be able to perform the TX!");
 	}
 
 	@Test
@@ -108,7 +108,7 @@ public class LockingTest extends AbstractPersistenceTest {
 
 		int nrOfSuccess = runWorkers(workers);
 
-		assertEquals("Only one thread should be able to perform the TX!", 1, nrOfSuccess);
+		assertEquals(1, nrOfSuccess, "Only one thread should be able to perform the TX!");
 	}
 
 	@Test
@@ -135,7 +135,7 @@ public class LockingTest extends AbstractPersistenceTest {
 			nrOfSuccess = runWorkers(workers);
 		}
 
-		assertEquals("Only one thread should be able to perform the TX!", 0, nrOfSuccess);
+		assertEquals(0, nrOfSuccess, "Only one thread should be able to perform the TX!");
 	}
 
 	private int runWorkers(List<? extends AbstractWorker> workers) throws InterruptedException, ExecutionException {

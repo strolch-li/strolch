@@ -18,7 +18,7 @@ package li.strolch.model.timedstate;
 import li.strolch.model.Resource;
 import li.strolch.model.timevalue.ITimeValue;
 import li.strolch.model.timevalue.impl.*;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
@@ -28,7 +28,7 @@ import java.util.Set;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static li.strolch.model.ModelGenerator.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>

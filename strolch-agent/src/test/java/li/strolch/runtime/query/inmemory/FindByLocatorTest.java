@@ -29,11 +29,11 @@ import li.strolch.model.timedstate.IntegerTimedState;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.runtime.StrolchConstants;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -46,7 +46,7 @@ public class FindByLocatorTest {
 	private static RuntimeMock runtimeMock;
 	private static Certificate certificate;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		runtimeMock = new RuntimeMock(PATH_FIND_BY_LOCATOR_RUNTIME, ComponentContainerTest.PATH_TRANSIENT_CONTAINER);
 		runtimeMock.mockRuntime();
@@ -66,24 +66,23 @@ public class FindByLocatorTest {
 				// Resource
 				Locator locResource = Locator.valueOf("Resource/TestType/MyTestResource");
 				Resource resource = tx.findElement(locResource);
-				assertNotNull("Should have found a FloatParameter with the locator " + locResource, resource);
+				assertNotNull(resource, "Should have found a FloatParameter with the locator " + locResource);
 
 				// Bag on Resource
 				Locator locResBag = Locator.valueOf("Resource/TestType/MyTestResource/Bag/@bag01");
 				ParameterBag resBag = tx.findElement(locResBag);
-				assertNotNull("Should have found a ParameterBag with the locator " + locResBag, resBag);
+				assertNotNull(resBag, "Should have found a ParameterBag with the locator " + locResBag);
 
 				// Parameter on Resource
 				Locator locResStringParam = Locator.valueOf("Resource/TestType/MyTestResource/Bag/@bag01/@param5");
 				StringParameter resStringParam = tx.findElement(locResStringParam);
-				assertNotNull("Should have found a StringParameter with the locator " + locResStringParam,
-						resStringParam);
+				assertNotNull(resStringParam, "Should have found a StringParameter with the locator " + locResStringParam);
 
 				// TimedState on Resource
 				Locator locResIntegerState = Locator.valueOf(
 						"Resource/TestType/MyTestResource/TimedState/@integerState");
 				IntegerTimedState integerS = tx.findElement(locResIntegerState);
-				assertNotNull("Should have found a IntegerTimedState with the locator " + locResIntegerState, integerS);
+				assertNotNull(integerS, "Should have found a IntegerTimedState with the locator " + locResIntegerState);
 
 			}
 		});
@@ -100,17 +99,17 @@ public class FindByLocatorTest {
 				// Order
 				Locator locOrder = Locator.valueOf("Order/TestType/MyTestOrder");
 				Order order = tx.findElement(locOrder);
-				assertNotNull("Should have found an Order with the locator " + locOrder, order);
+				assertNotNull(order, "Should have found an Order with the locator " + locOrder);
 
 				// Bag on Order
 				Locator locOrdBag = Locator.valueOf("Order/TestType/MyTestOrder/Bag/@bag01");
 				ParameterBag ordBag = tx.findElement(locOrdBag);
-				assertNotNull("Should have found a ParameterBag with the locator " + ordBag, locOrdBag);
+				assertNotNull(locOrdBag, "Should have found a ParameterBag with the locator " + ordBag);
 
 				// Parameter on Order
 				Locator locOrderFloatParam = Locator.valueOf("Order/TestType/MyTestOrder/Bag/@bag01/@param2");
 				FloatParameter orderFloatP = tx.findElement(locOrderFloatParam);
-				assertNotNull("Should have found a FloatParameter with the locator " + locOrderFloatParam, orderFloatP);
+				assertNotNull(orderFloatP, "Should have found a FloatParameter with the locator " + locOrderFloatParam);
 
 			}
 		});
@@ -127,14 +126,14 @@ public class FindByLocatorTest {
 				// Activity
 				Locator locActivity = Locator.valueOf("Activity/ActivityType/activity_1");
 				Activity activity = tx.findElement(locActivity);
-				assertNotNull("Should have found Activity with id activity_1", activity);
+				assertNotNull(activity, "Should have found Activity with id activity_1");
 				assertEquals("activity_1", activity.getId());
 				assertEquals(locActivity.toString(), activity.getLocator().toString());
 
 				// sub activity
 				Locator locAction = Locator.valueOf("Activity/ActivityType/activity_1/child_activity");
 				activity = tx.findElement(locAction);
-				assertNotNull("Should have found sub Activity with id child_activity", activity);
+				assertNotNull(activity, "Should have found sub Activity with id child_activity");
 				assertEquals("child_activity", activity.getId());
 				assertEquals(locAction.toString(), activity.getLocator().toString());
 
@@ -153,21 +152,21 @@ public class FindByLocatorTest {
 				// sub action
 				Locator locAction = Locator.valueOf("Activity/ActivityType/activity_1/action_1");
 				Action action = tx.findElement(locAction);
-				assertNotNull("Should have found Action with id action_1 on Activity activity_1", action);
+				assertNotNull(action, "Should have found Action with id action_1 on Activity activity_1");
 				assertEquals("action_1", action.getId());
 				assertEquals(locAction.toString(), action.getLocator().toString());
 
 				// sub sub action
 				locAction = Locator.valueOf("Activity/ActivityType/activity_1/child_activity/action_2");
 				action = tx.findElement(locAction);
-				assertNotNull("Should have found sub Activity with id child_activity", action);
+				assertNotNull(action, "Should have found sub Activity with id child_activity");
 				assertEquals("action_2", action.getId());
 				assertEquals(locAction.toString(), action.getLocator().toString());
 
 				// sub sub action
 				locAction = Locator.valueOf("Activity/ActivityType/activity_1/child_activity/action_3");
 				action = tx.findElement(locAction);
-				assertNotNull("Should have found sub Activity with id child_activity", action);
+				assertNotNull(action, "Should have found sub Activity with id child_activity");
 				assertEquals("action_3", action.getId());
 				assertEquals(locAction.toString(), action.getLocator().toString());
 			}

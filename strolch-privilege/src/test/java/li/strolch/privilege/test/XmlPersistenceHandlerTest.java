@@ -24,36 +24,36 @@ import li.strolch.privilege.model.internal.Role;
 import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.model.internal.UserHistory;
 import li.strolch.utils.helper.FileHelper;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.util.*;
 
 import static li.strolch.privilege.helper.XmlConstants.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	private static final String TARGET_DST = XmlPersistenceHandlerTest.class.getSimpleName();
 	private static final String BASE_PATH = "target/" + TARGET_DST;
 
-	@BeforeClass
+	@BeforeAll
 	public static void init() {
 		removeConfigs(TARGET_DST);
 		prepareConfigs(TARGET_DST, "PrivilegeConfig.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
 				"PrivilegeRoles.xml");
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void destroy() {
 		removeConfigs(TARGET_DST);
 	}
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		FileHelper.setAtomicMoveSupported(true);
 		initialize(TARGET_DST, "PrivilegeConfig.xml");
@@ -77,11 +77,11 @@ public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		handler.addUser(newUser);
 
 		boolean saved = handler.persist();
-		assertTrue("Handler should have saved changes without atomic move", saved);
+		assertTrue(saved, "Handler should have saved changes without atomic move");
 
 		File usersFile = new File(BASE_PATH, "PrivilegeUsers.xml");
 		String updatedContent = Files.readString(usersFile.toPath());
-		assertTrue("Updated file should contain fallback user", updatedContent.contains("fallbackuser"));
+		assertTrue(updatedContent.contains("fallbackuser"), "Updated file should contain fallback user");
 	}
 
 	@Test
@@ -97,8 +97,8 @@ public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		File usersFile = new File(BASE_PATH, "PrivilegeUsers.xml");
 		File usersTmpFile = new File(BASE_PATH, "PrivilegeUsers.xml.tmp");
 		String originalContent = Files.readString(usersFile.toPath());
-		assertFalse("Users file should not be empty", originalContent.isEmpty());
-		assertFalse("Tmp file should not exist initially", usersTmpFile.exists());
+		assertFalse(originalContent.isEmpty(), "Users file should not be empty");
+		assertFalse(usersTmpFile.exists(), "Tmp file should not exist initially");
 
 		// Add a new user and persist
 		User newUser = new User("999", "newuser", null, "New", "User", UserState.ENABLED, Set.of("GroupA"),
@@ -106,16 +106,16 @@ public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		handler.addUser(newUser);
 
 		boolean saved = handler.persist();
-		assertTrue("Handler should have saved changes", saved);
-		assertFalse("Tmp file should be removed after atomic move", usersTmpFile.exists());
+		assertTrue(saved, "Handler should have saved changes");
+		assertFalse(usersTmpFile.exists(), "Tmp file should be removed after atomic move");
 
 		String updatedContent = Files.readString(usersFile.toPath());
-		assertTrue("Updated file should contain new user", updatedContent.contains("newuser"));
+		assertTrue(updatedContent.contains("newuser"), "Updated file should contain new user");
 
 		// Reload to verify integrity
 		XmlPersistenceHandler reloadedHandler = new XmlPersistenceHandler();
 		reloadedHandler.initialize(params);
-		assertNotNull("Reloaded handler should contain new user", reloadedHandler.getUser("newuser"));
+		assertNotNull(reloadedHandler.getUser("newuser"), "Reloaded handler should contain new user");
 	}
 
 	@Test
@@ -130,21 +130,21 @@ public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 		File groupsFile = new File(BASE_PATH, "PrivilegeGroups.xml");
 		File groupsTmpFile = new File(BASE_PATH, "PrivilegeGroups.xml.tmp");
-		assertFalse("Tmp file should not exist initially", groupsTmpFile.exists());
+		assertFalse(groupsTmpFile.exists(), "Tmp file should not exist initially");
 
 		Group newGroup = new Group("GroupNew", Set.of("AppUser"), Collections.emptyMap());
 		handler.addGroup(newGroup);
 
 		boolean saved = handler.persist();
-		assertTrue("Handler should have saved changes", saved);
-		assertFalse("Tmp file should be removed after atomic move", groupsTmpFile.exists());
+		assertTrue(saved, "Handler should have saved changes");
+		assertFalse(groupsTmpFile.exists(), "Tmp file should be removed after atomic move");
 
 		String updatedContent = Files.readString(groupsFile.toPath());
-		assertTrue("Updated file should contain new group", updatedContent.contains("GroupNew"));
+		assertTrue(updatedContent.contains("GroupNew"), "Updated file should contain new group");
 
 		XmlPersistenceHandler reloadedHandler = new XmlPersistenceHandler();
 		reloadedHandler.initialize(params);
-		assertNotNull("Reloaded handler should contain new group", reloadedHandler.getGroup("GroupNew"));
+		assertNotNull(reloadedHandler.getGroup("GroupNew"), "Reloaded handler should contain new group");
 	}
 
 	@Test
@@ -159,7 +159,7 @@ public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 		File rolesFile = new File(BASE_PATH, "PrivilegeRoles.xml");
 		File rolesTmpFile = new File(BASE_PATH, "PrivilegeRoles.xml.tmp");
-		assertFalse("Tmp file should not exist initially", rolesTmpFile.exists());
+		assertFalse(rolesTmpFile.exists(), "Tmp file should not exist initially");
 
 		Privilege priv = new Privilege("TestPriv", "DefaultPrivilege", true, Collections.emptySet(),
 				Collections.emptySet());
@@ -167,15 +167,15 @@ public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		handler.addRole(newRole);
 
 		boolean saved = handler.persist();
-		assertTrue("Handler should have saved changes", saved);
-		assertFalse("Tmp file should be removed after atomic move", rolesTmpFile.exists());
+		assertTrue(saved, "Handler should have saved changes");
+		assertFalse(rolesTmpFile.exists(), "Tmp file should be removed after atomic move");
 
 		String updatedContent = Files.readString(rolesFile.toPath());
-		assertTrue("Updated file should contain new role", updatedContent.contains("RoleNew"));
+		assertTrue(updatedContent.contains("RoleNew"), "Updated file should contain new role");
 
 		XmlPersistenceHandler reloadedHandler = new XmlPersistenceHandler();
 		reloadedHandler.initialize(params);
-		assertNotNull("Reloaded handler should contain new role", reloadedHandler.getRole("RoleNew"));
+		assertNotNull(reloadedHandler.getRole("RoleNew"), "Reloaded handler should contain new role");
 	}
 
 	@Test
@@ -191,11 +191,11 @@ public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		File usersFile = new File(BASE_PATH, "PrivilegeUsers.xml");
 		String contentBefore = Files.readString(usersFile.toPath());
 		long sizeBefore = usersFile.length();
-		assertTrue("Initial file size must be > 0", sizeBefore > 0);
+		assertTrue(sizeBefore > 0, "Initial file size must be > 0");
 
 		// Verify existing file is untouched when no changes are dirty
 		assertFalse(handler.persist());
-		assertEquals("File size should remain unchanged", sizeBefore, usersFile.length());
-		assertEquals("File content should remain identical", contentBefore, Files.readString(usersFile.toPath()));
+		assertEquals(sizeBefore, usersFile.length(), "File size should remain unchanged");
+		assertEquals(contentBefore, Files.readString(usersFile.toPath()), "File content should remain identical");
 	}
 }

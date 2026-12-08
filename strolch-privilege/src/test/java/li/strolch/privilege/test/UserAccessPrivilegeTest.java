@@ -13,7 +13,7 @@ import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.model.internal.UserHistory;
 import li.strolch.privilege.policy.UserAccessPrivilege;
 import li.strolch.utils.collections.Tuple;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.ZonedDateTime;
 import java.util.Locale;
@@ -22,8 +22,9 @@ import java.util.Set;
 
 import static li.strolch.privilege.handler.PrivilegeHandler.PRIVILEGE_GET_USER;
 import static li.strolch.privilege.policy.PrivilegePolicyHelper.checkByAllowDenyValues;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class UserAccessPrivilegeTest {
 
@@ -37,10 +38,11 @@ public class UserAccessPrivilegeTest {
 		assertFalse(new UserAccessPrivilege().hasPrivilege(context, privilege, userRestrictable("blocked")));
 	}
 
-	@Test(expected = AccessDeniedException.class)
+	@Test
 	public void shouldThrowWhenDeniedUserIsAsserted() {
 		Privilege privilege = privilege(Set.of("blocked"), Set.of());
-		new UserAccessPrivilege().validateAction(context(), privilege, userRestrictable("blocked"));
+		assertThrows(AccessDeniedException.class,
+				() -> new UserAccessPrivilege().validateAction(context(), privilege, userRestrictable("blocked")));
 	}
 
 	@Test

@@ -3,13 +3,13 @@ package li.strolch.model.json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import li.strolch.privilege.model.CreatePersonalAccessTokenArgument;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.ZonedDateTime;
 import java.util.Set;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class PrivilegeElementFromJsonVisitorTest {
 

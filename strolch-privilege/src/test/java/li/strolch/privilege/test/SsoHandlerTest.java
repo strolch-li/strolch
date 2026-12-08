@@ -20,31 +20,31 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.Restrictable;
 import li.strolch.privilege.model.UserRep;
 import li.strolch.privilege.test.model.TestRestrictable;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class SsoHandlerTest extends AbstractPrivilegeTest {
 
-	@BeforeClass
+	@BeforeAll
 	public static void init() {
 		removeConfigs(SsoHandlerTest.class.getSimpleName());
 		prepareConfigs(SsoHandlerTest.class.getSimpleName(), "PrivilegeConfig.xml", "PrivilegeUsers.xml",
 				"PrivilegeGroups.xml", "PrivilegeRoles.xml");
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void destroy() {
 		removeConfigs(SsoHandlerTest.class.getSimpleName());
 	}
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		initialize(SsoHandlerTest.class.getSimpleName(), "PrivilegeConfig.xml");
 	}

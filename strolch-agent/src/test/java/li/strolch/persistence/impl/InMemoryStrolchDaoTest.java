@@ -18,9 +18,9 @@ package li.strolch.persistence.impl;
 
 import li.strolch.model.Order;
 import li.strolch.model.Resource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,9 +29,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class InMemoryStrolchDaoTest {
 
@@ -41,8 +41,8 @@ public class InMemoryStrolchDaoTest {
 
 	private final InMemoryStrolchDao<Order> dao = new InMemoryStrolchDao<>();
 
-	@Before
-	@After
+	@BeforeEach
+	@AfterEach
 	public void clearOrderDao() throws Exception {
 		new InMemoryOrderDao().removeAll();
 	}

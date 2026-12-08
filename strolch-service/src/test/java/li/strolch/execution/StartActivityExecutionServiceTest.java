@@ -26,24 +26,24 @@ import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.service.LocatorArgument;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class StartActivityExecutionServiceTest extends RuntimeMock {
 
-	@Before
+	@BeforeEach
 	public void before() {
 		mockRuntime(new File("target/" + StartActivityExecutionServiceTest.class.getName()),
 				new File("src/test/resources/executiontest"));
 		startContainer();
 	}
 
-	@After
+	@AfterEach
 	public void after() {
 		destroyRuntime();
 	}

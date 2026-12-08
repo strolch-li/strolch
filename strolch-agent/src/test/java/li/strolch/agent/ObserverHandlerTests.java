@@ -24,9 +24,9 @@ import li.strolch.model.StrolchRootElement;
 import li.strolch.model.Tags;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.privilege.model.Certificate;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,7 +34,7 @@ import java.security.SecureRandom;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class ObserverHandlerTests {
 
@@ -50,7 +50,7 @@ public class ObserverHandlerTests {
 
 	private static final AtomicInteger updateCount = new AtomicInteger(0);
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		runtimeMock = new RuntimeMock(TARGET_PATH, SOURCE_PATH).mockRuntime();
 		runtimeMock.startContainer();
@@ -61,7 +61,7 @@ public class ObserverHandlerTests {
 		realm.getObserverHandler().registerObserver(Tags.RESOURCE, new TestObserver());
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (cert != null)
 			runtimeMock.getPrivilegeHandler().invalidate(cert);
@@ -93,7 +93,7 @@ public class ObserverHandlerTests {
 				throw new IllegalStateException("Updates didn't complete in " + maxWaitTime + "ms");
 		}
 
-		assertEquals("Expected " + UPDATE_SIZE + " updates!", UPDATE_SIZE, updateCount.get());
+		assertEquals(UPDATE_SIZE, updateCount.get(), "Expected " + UPDATE_SIZE + " updates!");
 	}
 
 	static class TestObserver implements Observer {

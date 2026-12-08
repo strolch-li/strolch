@@ -20,9 +20,9 @@ import li.strolch.model.Order;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.persistence.api.UpdateOrderCommand;
 import li.strolch.service.api.Command;
-import org.junit.Before;
+import org.junit.jupiter.api.BeforeEach;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -31,7 +31,7 @@ public class UpdateOrderCommandTest extends AbstractRealmCommandTest {
 
 	private Order order;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.order = ModelGenerator.createOrder("myCarOrder", "Modified Car Order", "ProductionOrder");
 	}

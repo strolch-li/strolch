@@ -18,8 +18,8 @@ package li.strolch.xmlpers.test;
 import li.strolch.xmlpers.api.*;
 import li.strolch.xmlpers.test.model.Book;
 import li.strolch.xmlpers.test.model.MyModel;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +30,7 @@ import static li.strolch.xmlpers.test.model.ModelBuilder.createResource;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -39,7 +39,7 @@ public class TransactionResultTest extends AbstractPersistenceTest {
 
 	private static final String BASEPATH = "target/db/TxResultTest/";
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		cleanPath(BASEPATH);
 		Properties properties = new Properties();

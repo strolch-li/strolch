@@ -22,35 +22,35 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.privilege.model.Usage;
 import li.strolch.privilege.model.internal.PasswordCrypt;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.nio.file.Files;
 
 import static li.strolch.privilege.helper.XmlConstants.PARAM_SESSIONS_FILE_DEF;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class CertificateTokenHashingTest extends AbstractPrivilegeTest {
 
 	private static final String TARGET = CertificateTokenHashingTest.class.getSimpleName();
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		AbstractPrivilegeTest.beforeClass();
 		prepareConfigs(TARGET, "PrivilegeConfig.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
 				"PrivilegeRoles.xml");
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		removeConfigs(TARGET);
 		AbstractPrivilegeTest.afterClass();
 	}
 
-	@Before
+	@BeforeEach
 	public void before() {
 		initialize(TARGET, "PrivilegeConfig.xml");
 	}
@@ -61,9 +61,9 @@ public class CertificateTokenHashingTest extends AbstractPrivilegeTest {
 				Usage.ANY, false);
 		assertNotNull(cert);
 		assertNotNull(cert.getAuthToken());
-		assertTrue("AuthToken should be sessionId:tokenValue", cert.getAuthToken().contains(":"));
-		assertTrue("Session ID should have the session marker", cert.getSessionId().startsWith("session-"));
-		assertTrue("AuthToken should have the session marker", cert.getAuthToken().startsWith("session-"));
+		assertTrue(cert.getAuthToken().contains(":"), "AuthToken should be sessionId:tokenValue");
+		assertTrue(cert.getSessionId().startsWith("session-"), "Session ID should have the session marker");
+		assertTrue(cert.getAuthToken().startsWith("session-"), "AuthToken should have the session marker");
 
 		PasswordCrypt crypt = cert.getAuthTokenCrypt();
 		assertNotNull(crypt);
@@ -71,10 +71,10 @@ public class CertificateTokenHashingTest extends AbstractPrivilegeTest {
 		assertNotNull(crypt.salt());
 		assertNotNull(crypt.buildPasswordString());
 		assertFalse(crypt.buildPasswordString().isBlank());
-		assertTrue("Password string should start with $ algorithm", crypt.buildPasswordString().startsWith("$"));
+		assertTrue(crypt.buildPasswordString().startsWith("$"), "Password string should start with $ algorithm");
 
 		String tokenValue = cert.getAuthToken().substring(cert.getAuthToken().indexOf(':') + 1);
-		assertFalse("Crypt should not contain plaintext token", crypt.buildPasswordString().contains(tokenValue));
+		assertFalse(crypt.buildPasswordString().contains(tokenValue), "Crypt should not contain plaintext token");
 	}
 
 	@Test
@@ -91,7 +91,7 @@ public class CertificateTokenHashingTest extends AbstractPrivilegeTest {
 			assertNotNull(validatedCtx);
 			assertEquals(cert.getSessionId(), validatedCtx.getCertificate().getSessionId());
 			// Validation via SHA-256 fast cache should easily execute in sub-millisecond time (< 500us)
-			assertTrue("Validation took too long: " + durationNanos + " ns", durationNanos < 10_000_000);
+			assertTrue(durationNanos < 10_000_000, "Validation took too long: " + durationNanos + " ns");
 		}
 	}
 
@@ -109,11 +109,11 @@ public class CertificateTokenHashingTest extends AbstractPrivilegeTest {
 
 		File targetPath = new File("target", TARGET);
 		File sessionsFile = new File(targetPath, PARAM_SESSIONS_FILE_DEF);
-		assertTrue("Sessions file should exist", sessionsFile.isFile());
+		assertTrue(sessionsFile.isFile(), "Sessions file should exist");
 
 		String fileContent = Files.readString(sessionsFile.toPath());
-		assertFalse("Persisted file must NOT contain plaintext token value", fileContent.contains(tokenValue));
-		assertTrue("Persisted file must contain PasswordCrypt string", fileContent.contains("$PBKDF2WithHmacSHA512"));
+		assertFalse(fileContent.contains(tokenValue), "Persisted file must NOT contain plaintext token value");
+		assertTrue(fileContent.contains("$PBKDF2WithHmacSHA512"), "Persisted file must contain PasswordCrypt string");
 
 		// Simulate server restart by re-initializing PrivilegeHandler
 		initialize(TARGET, "PrivilegeConfig.xml");

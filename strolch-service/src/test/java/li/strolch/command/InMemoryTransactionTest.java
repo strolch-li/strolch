@@ -26,12 +26,12 @@ import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.privilege.base.AccessDeniedException;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import static li.strolch.service.test.AbstractRealmServiceTest.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class InMemoryTransactionTest {
 
@@ -40,7 +40,7 @@ public class InMemoryTransactionTest {
 	private static RuntimeMock runtimeMock;
 	private static Certificate certificate;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() throws Exception {
 
 		dropSchema(InMemoryTransactionTest.class.getSimpleName(), "jdbc:postgresql://localhost/cacheduserdb",
@@ -51,7 +51,7 @@ public class InMemoryTransactionTest {
 		certificate = runtimeMock.getPrivilegeHandler().authenticate("test", "test".toCharArray());
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() throws Exception {
 		if (runtimeMock != null)
 			runtimeMock.destroyRuntime();
@@ -233,7 +233,7 @@ public class InMemoryTransactionTest {
 
 		// should exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertTrue("Resource should exist!", tx.hasResource(type, id));
+			assertTrue(tx.hasResource(type, id), "Resource should exist!");
 		}
 
 		// update
@@ -268,7 +268,7 @@ public class InMemoryTransactionTest {
 
 		// should not exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertFalse("Resource should not exist!", tx.hasResource(type, id));
+			assertFalse(tx.hasResource(type, id), "Resource should not exist!");
 		}
 
 		// create again
@@ -280,7 +280,7 @@ public class InMemoryTransactionTest {
 
 		// should exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertTrue("Resource should exist!", tx.hasResource(type, id));
+			assertTrue(tx.hasResource(type, id), "Resource should exist!");
 		}
 	}
 
@@ -301,7 +301,7 @@ public class InMemoryTransactionTest {
 
 		// should exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertTrue("Order should exist!", tx.hasOrder(type, id));
+			assertTrue(tx.hasOrder(type, id), "Order should exist!");
 		}
 
 		// update
@@ -336,7 +336,7 @@ public class InMemoryTransactionTest {
 
 		// should not exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertFalse("Order should not exist!", tx.hasOrder(type, id));
+			assertFalse(tx.hasOrder(type, id), "Order should not exist!");
 		}
 
 		// create again
@@ -348,7 +348,7 @@ public class InMemoryTransactionTest {
 
 		// should exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertTrue("Order should exist!", tx.hasOrder(type, id));
+			assertTrue(tx.hasOrder(type, id), "Order should exist!");
 		}
 	}
 
@@ -369,7 +369,7 @@ public class InMemoryTransactionTest {
 
 		// should exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertTrue("Activity should exist!", tx.hasActivity(type, id));
+			assertTrue(tx.hasActivity(type, id), "Activity should exist!");
 		}
 
 		// update
@@ -404,7 +404,7 @@ public class InMemoryTransactionTest {
 
 		// should not exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertFalse("Activity should not exist!", tx.hasActivity(type, id));
+			assertFalse(tx.hasActivity(type, id), "Activity should not exist!");
 		}
 
 		// create again
@@ -416,7 +416,7 @@ public class InMemoryTransactionTest {
 
 		// should exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertTrue("Activity should exist!", tx.hasActivity(type, id));
+			assertTrue(tx.hasActivity(type, id), "Activity should exist!");
 		}
 	}
 
@@ -435,7 +435,7 @@ public class InMemoryTransactionTest {
 
 		// should exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertTrue("Resource should exist!", tx.hasResource(type, id));
+			assertTrue(tx.hasResource(type, id), "Resource should exist!");
 		}
 	}
 
@@ -455,7 +455,7 @@ public class InMemoryTransactionTest {
 
 		// should not exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertFalse("Resource should not exist!", tx.hasResource(type, id));
+			assertFalse(tx.hasResource(type, id), "Resource should not exist!");
 		}
 	}
 
@@ -474,7 +474,7 @@ public class InMemoryTransactionTest {
 
 		// should exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertTrue("Order should exist!", tx.hasOrder(type, id));
+			assertTrue(tx.hasOrder(type, id), "Order should exist!");
 		}
 	}
 
@@ -494,7 +494,7 @@ public class InMemoryTransactionTest {
 
 		// create, update and remove
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertFalse("Order should not exist!", tx.hasOrder(type, id));
+			assertFalse(tx.hasOrder(type, id), "Order should not exist!");
 		}
 	}
 
@@ -513,7 +513,7 @@ public class InMemoryTransactionTest {
 
 		// should exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertTrue("Activity should exist!", tx.hasActivity(type, id));
+			assertTrue(tx.hasActivity(type, id), "Activity should exist!");
 		}
 	}
 
@@ -533,7 +533,7 @@ public class InMemoryTransactionTest {
 
 		// should not exist
 		try (StrolchTransaction tx = openTx(realmName, true)) {
-			assertFalse("Activity should not exist!", tx.hasActivity(type, id));
+			assertFalse(tx.hasActivity(type, id), "Activity should not exist!");
 		}
 	}
 }

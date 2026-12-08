@@ -20,9 +20,9 @@ import li.strolch.model.Resource;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.persistence.api.UpdateResourceCommand;
 import li.strolch.service.api.Command;
-import org.junit.Before;
+import org.junit.jupiter.api.BeforeEach;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -31,7 +31,7 @@ public class UpdateResourceCommandTest extends AbstractRealmCommandTest {
 
 	private Resource resource;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.resource = ModelGenerator.createResource("yellow", "Modified Yellow Ball", "Ball");
 	}

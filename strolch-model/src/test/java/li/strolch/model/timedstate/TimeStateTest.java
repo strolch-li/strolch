@@ -19,10 +19,10 @@ import li.strolch.model.timevalue.ITimeValue;
 import li.strolch.model.timevalue.IValueChange;
 import li.strolch.model.timevalue.impl.FloatValue;
 import li.strolch.model.timevalue.impl.ValueChange;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class TimeStateTest {
 
@@ -37,7 +37,7 @@ public class TimeStateTest {
 	final Long t30 = 30L;
 	final Long t100 = 100L;
 
-	@Before
+	@BeforeEach
 	public void before() {
 
 		final IValueChange<FloatValue> change1 = new ValueChange<>(this.t10, this.expectedValue1);

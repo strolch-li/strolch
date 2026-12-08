@@ -24,15 +24,15 @@ import li.strolch.model.parameter.*;
 import li.strolch.model.timedstate.*;
 import li.strolch.model.timevalue.impl.*;
 import org.hamcrest.MatcherAssert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.Date;
 
 import static li.strolch.model.ModelGenerator.*;
 import static org.hamcrest.Matchers.containsString;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class ReadonlyModelTest {
 
@@ -40,7 +40,7 @@ public class ReadonlyModelTest {
 	public void resourceShouldBeReadonly() {
 		Resource resource = createResource("@res01", "Test resource", "MyType");
 		resource.setReadOnly();
-		assertTrue("Should be readOnly", resource.isReadOnly());
+		assertTrue(resource.isReadOnly(), "Should be readOnly");
 		assertElement(resource);
 		assertParams(resource);
 		assertStates(resource);
@@ -65,7 +65,7 @@ public class ReadonlyModelTest {
 	public void orderShouldBeReadonly() {
 		Order order = createOrder("@ord01", "Test Order", "MyType");
 		order.setReadOnly();
-		assertTrue("Should be readOnly", order.isReadOnly());
+		assertTrue(order.isReadOnly(), "Should be readOnly");
 		assertElement(order);
 		assertParams(order);
 
@@ -81,7 +81,7 @@ public class ReadonlyModelTest {
 	public void activityShouldBeReadonly() {
 		Activity activity = createActivity("@act01", "Test Activity", "MyType", TimeOrdering.SERIES);
 		activity.setReadOnly();
-		assertTrue("Should be readOnly", activity.isReadOnly());
+		assertTrue(activity.isReadOnly(), "Should be readOnly");
 		assertElement(activity);
 		assertParams(activity);
 
@@ -117,7 +117,7 @@ public class ReadonlyModelTest {
 	private void assertParams(ParameterBagContainer bagContainer) {
 		BooleanParameter boolP = bagContainer.getParameter(BAG_ID, PARAM_BOOLEAN_ID, true);
 		assertElement(boolP);
-		assertTrue("Should be readOnly", boolP.isReadOnly());
+		assertTrue(boolP.isReadOnly(), "Should be readOnly");
 		try {
 			boolP.setValue(false);
 			fail("Should have failed as readOnly!");
@@ -126,7 +126,7 @@ public class ReadonlyModelTest {
 		}
 
 		StringParameter stringP = bagContainer.getParameter(BAG_ID, PARAM_STRING_ID, true);
-		assertTrue("Should be readOnly", stringP.isReadOnly());
+		assertTrue(stringP.isReadOnly(), "Should be readOnly");
 		try {
 			stringP.setValue("sdf");
 			fail("Should have failed as readOnly!");
@@ -135,7 +135,7 @@ public class ReadonlyModelTest {
 		}
 
 		IntegerParameter integerP = bagContainer.getParameter(BAG_ID, PARAM_INTEGER_ID, true);
-		assertTrue("Should be readOnly", integerP.isReadOnly());
+		assertTrue(integerP.isReadOnly(), "Should be readOnly");
 		try {
 			integerP.setValue(1);
 			fail("Should have failed as readOnly!");
@@ -144,7 +144,7 @@ public class ReadonlyModelTest {
 		}
 
 		DateParameter dateP = bagContainer.getParameter(BAG_ID, PARAM_DATE_ID, true);
-		assertTrue("Should be readOnly", dateP.isReadOnly());
+		assertTrue(dateP.isReadOnly(), "Should be readOnly");
 		try {
 			dateP.setValue(new Date());
 			fail("Should have failed as readOnly!");
@@ -153,7 +153,7 @@ public class ReadonlyModelTest {
 		}
 
 		FloatParameter doublP = bagContainer.getParameter(BAG_ID, PARAM_FLOAT_ID, true);
-		assertTrue("Should be readOnly", doublP.isReadOnly());
+		assertTrue(doublP.isReadOnly(), "Should be readOnly");
 		try {
 			doublP.setValue(1.0D);
 			fail("Should have failed as readOnly!");
@@ -162,7 +162,7 @@ public class ReadonlyModelTest {
 		}
 
 		LongParameter lonP = bagContainer.getParameter(BAG_ID, PARAM_LONG_ID, true);
-		assertTrue("Should be readOnly", lonP.isReadOnly());
+		assertTrue(lonP.isReadOnly(), "Should be readOnly");
 		try {
 			lonP.setValue(1L);
 			fail("Should have failed as readOnly!");
@@ -171,7 +171,7 @@ public class ReadonlyModelTest {
 		}
 
 		FloatListParameter doublesP = bagContainer.getParameter(BAG_ID, PARAM_LIST_FLOAT_ID, true);
-		assertTrue("Should be readOnly", doublesP.isReadOnly());
+		assertTrue(doublesP.isReadOnly(), "Should be readOnly");
 		try {
 			doublesP.setValue(Collections.singletonList(1.0D));
 			fail("Should have failed as readOnly!");
@@ -180,7 +180,7 @@ public class ReadonlyModelTest {
 		}
 
 		IntegerListParameter integersP = bagContainer.getParameter(BAG_ID, PARAM_LIST_INTEGER_ID, true);
-		assertTrue("Should be readOnly", integersP.isReadOnly());
+		assertTrue(integersP.isReadOnly(), "Should be readOnly");
 		try {
 			integersP.setValue(Collections.singletonList(1));
 			fail("Should have failed as readOnly!");
@@ -189,7 +189,7 @@ public class ReadonlyModelTest {
 		}
 
 		LongListParameter longsP = bagContainer.getParameter(BAG_ID, PARAM_LIST_LONG_ID, true);
-		assertTrue("Should be readOnly", longsP.isReadOnly());
+		assertTrue(longsP.isReadOnly(), "Should be readOnly");
 		try {
 			longsP.setValue(Collections.singletonList(1L));
 			fail("Should have failed as readOnly!");
@@ -198,7 +198,7 @@ public class ReadonlyModelTest {
 		}
 
 		StringListParameter stringsP = bagContainer.getParameter(BAG_ID, PARAM_LIST_STRING_ID, true);
-		assertTrue("Should be readOnly", stringsP.isReadOnly());
+		assertTrue(stringsP.isReadOnly(), "Should be readOnly");
 		try {
 			stringsP.setValue(Collections.singletonList("dfgdfg"));
 			fail("Should have failed as readOnly!");
@@ -209,7 +209,7 @@ public class ReadonlyModelTest {
 
 	private void assertStates(Resource resource) {
 		BooleanTimedState booleanState = resource.getTimedState(STATE_BOOLEAN_ID);
-		assertTrue("Should be readOnly", booleanState.isReadOnly());
+		assertTrue(booleanState.isReadOnly(), "Should be readOnly");
 		try {
 			booleanState.setStateFromStringAt(1L, "false");
 			fail("Should have failed as readOnly!");
@@ -224,7 +224,7 @@ public class ReadonlyModelTest {
 		}
 
 		FloatTimedState floatState = resource.getTimedState(STATE_FLOAT_ID);
-		assertTrue("Should be readOnly", floatState.isReadOnly());
+		assertTrue(floatState.isReadOnly(), "Should be readOnly");
 		try {
 			floatState.setStateFromStringAt(1L, "1.0D");
 			fail("Should have failed as readOnly!");
@@ -239,7 +239,7 @@ public class ReadonlyModelTest {
 		}
 
 		FloatListTimedState floatListState = resource.getTimedState(STATE_FLOAT_LIST_ID);
-		assertTrue("Should be readOnly", floatListState.isReadOnly());
+		assertTrue(floatListState.isReadOnly(), "Should be readOnly");
 		try {
 			floatListState.setStateFromStringAt(1L, "1.0D");
 			fail("Should have failed as readOnly!");
@@ -254,7 +254,7 @@ public class ReadonlyModelTest {
 		}
 
 		IntegerTimedState integerState = resource.getTimedState(STATE_INTEGER_ID);
-		assertTrue("Should be readOnly", integerState.isReadOnly());
+		assertTrue(integerState.isReadOnly(), "Should be readOnly");
 		try {
 			integerState.setStateFromStringAt(1L, "1");
 			fail("Should have failed as readOnly!");
@@ -269,7 +269,7 @@ public class ReadonlyModelTest {
 		}
 
 		StringSetTimedState stringState = resource.getTimedState(STATE_STRING_ID);
-		assertTrue("Should be readOnly", stringState.isReadOnly());
+		assertTrue(stringState.isReadOnly(), "Should be readOnly");
 		try {
 			stringState.setStateFromStringAt(1L, "sd");
 			fail("Should have failed as readOnly!");

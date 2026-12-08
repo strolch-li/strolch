@@ -27,7 +27,7 @@ import li.strolch.service.api.ServiceArgument;
 import li.strolch.service.api.ServiceResult;
 import li.strolch.service.test.AbstractRealmServiceTest;
 import li.strolch.utils.dbc.DBC;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class FlushTxTest extends AbstractRealmServiceTest<ServiceArgument, ServiceResult> {
 

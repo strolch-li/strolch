@@ -16,11 +16,11 @@
 package li.strolch.utils.collections;
 
 import li.strolch.utils.dbc.DBC.DbcException;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Date;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class DateRangeTest {
 

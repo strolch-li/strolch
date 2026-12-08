@@ -22,8 +22,8 @@ import li.strolch.privilege.helper.PrivilegeInitializer;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.utils.helper.FileHelper;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,7 +32,7 @@ import java.nio.file.Files;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class AbstractPrivilegeTest {
 
@@ -43,12 +43,12 @@ public class AbstractPrivilegeTest {
 	protected PrivilegeHandler privilegeHandler;
 	protected PrivilegeContext ctx;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		executorService = Executors.newScheduledThreadPool(1);
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (executorService != null)
 			executorService.shutdownNow();
@@ -56,7 +56,7 @@ public class AbstractPrivilegeTest {
 
 	protected void login(String username, char[] password) {
 		Certificate certificate = privilegeHandler.authenticate(username, password, false);
-		assertNotNull("Certificate is null!", certificate);
+		assertNotNull(certificate, "Certificate is null!");
 		this.ctx = privilegeHandler.validate(certificate);
 	}
 

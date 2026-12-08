@@ -24,12 +24,12 @@ import li.strolch.agent.impl.ComponentDependencyAnalyzer;
 import li.strolch.utils.dbc.DBC.DbcException;
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SuppressWarnings("nls")
 public class ControllerDependencyTest {
@@ -96,7 +96,7 @@ public class ControllerDependencyTest {
 	private StrolchConfiguration strolchConfiguration;
 	private Map<String, ComponentController> controllerMap;
 
-	@Before
+	@BeforeEach
 	public void setupModel() {
 
 		ComponentContainerImpl container = new ComponentContainerImpl(null);

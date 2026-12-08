@@ -20,8 +20,8 @@ import li.strolch.persistence.postgresql.DataType;
 import li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler;
 import li.strolch.testbase.runtime.AbstractModelTest;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,7 +30,7 @@ import java.io.File;
 import static li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler.SCRIPT_PREFIX_ARCHIVE;
 import static li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler.SCRIPT_PREFIX_STROLCH;
 import static li.strolch.persistence.postgresql.dao.test.CachedDaoTest.dropSchema;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class CachedJsonVersioningDaoTest extends AbstractModelTest {
 
@@ -51,7 +51,7 @@ public class CachedJsonVersioningDaoTest extends AbstractModelTest {
 		return runtimeMock;
 	}
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() throws Exception {
 
 		dropSchema(CachedJsonVersioningDaoTest.class.getSimpleName(), SCRIPT_PREFIX_ARCHIVE, DB_URL, DB_USERNAME,
@@ -72,7 +72,7 @@ public class CachedJsonVersioningDaoTest extends AbstractModelTest {
 		assertEquals(DataType.json, persistenceHandler.getDataType());
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (runtimeMock != null)
 			runtimeMock.destroyRuntime();

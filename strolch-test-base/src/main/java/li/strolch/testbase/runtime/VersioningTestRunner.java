@@ -30,8 +30,8 @@ import li.strolch.runtime.privilege.PrivilegeHandler;
 
 import java.util.List;
 
-import static org.junit.Assert.*;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public class VersioningTestRunner {
 

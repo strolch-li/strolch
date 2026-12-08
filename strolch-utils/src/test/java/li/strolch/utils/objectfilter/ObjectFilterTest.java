@@ -16,12 +16,12 @@
 package li.strolch.utils.objectfilter;
 
 import org.hamcrest.MatcherAssert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.hamcrest.CoreMatchers.containsString;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Robert von Burg &lt;eitch@eitchnet.ch&gt;
@@ -199,7 +199,7 @@ public class ObjectFilterTest {
 
 		TestObject obj1 = new TestObject(1);
 		TestObject obj2 = new TestObject(1);
-		assertEquals("Test objects are not equal!", obj1, obj2);
+		assertEquals(obj1, obj2, "Test objects are not equal!");
 
 		ObjectFilter filter = new ObjectFilter();
 		filter.remove(Object.class.getName(), obj1, obj1);
@@ -210,7 +210,7 @@ public class ObjectFilterTest {
 		List<Object> updated = filter.getUpdated(Object.class.getName());
 		Object updatedObj = updated.get(0);
 		String msg = "registered object is not the last operation's object";
-		assertEquals(msg, obj2, updatedObj);
+		assertEquals(obj2, updatedObj, msg);
 	}
 
 	@Test
@@ -218,7 +218,7 @@ public class ObjectFilterTest {
 
 		TestObject obj1 = new TestObject(1);
 		TestObject obj2 = new TestObject(1);
-		assertEquals("Test objects are not equal!", obj1, obj2);
+		assertEquals(obj1, obj2, "Test objects are not equal!");
 
 		ObjectFilter filter = new ObjectFilter();
 		filter.add(Object.class.getName(), obj1, obj1);
@@ -229,7 +229,7 @@ public class ObjectFilterTest {
 		List<Object> added = filter.getAdded(Object.class.getName());
 		Object addedObj = added.get(0);
 		String msg = "registered object is not the last operation's object";
-		assertEquals(msg, obj2, addedObj);
+		assertEquals(obj2, addedObj, msg);
 	}
 
 	@Test
@@ -237,7 +237,7 @@ public class ObjectFilterTest {
 
 		TestObject obj1 = new TestObject(1);
 		TestObject obj2 = new TestObject(1);
-		assertEquals("Test objects are not equal!", obj1, obj2);
+		assertEquals(obj1, obj2, "Test objects are not equal!");
 
 		ObjectFilter filter = new ObjectFilter();
 		filter.update(Object.class.getName(), obj1, obj1);
@@ -248,7 +248,7 @@ public class ObjectFilterTest {
 		List<Object> updated = filter.getUpdated(Object.class.getName());
 		Object updatedObj = updated.get(0);
 		String msg = "registered object is not the last operation's object";
-		assertEquals(msg, obj2, updatedObj);
+		assertEquals(obj2, updatedObj, msg);
 	}
 
 	@Test
@@ -256,7 +256,7 @@ public class ObjectFilterTest {
 
 		TestObject obj1 = new TestObject(1);
 		TestObject obj2 = new TestObject(1);
-		assertEquals("Test objects are not equal!", obj1, obj2);
+		assertEquals(obj1, obj2, "Test objects are not equal!");
 
 		ObjectFilter filter = new ObjectFilter();
 		filter.update(Object.class.getName(), obj1, obj1);
@@ -267,7 +267,7 @@ public class ObjectFilterTest {
 		List<Object> removed = filter.getRemoved(Object.class.getName());
 		Object removedObj = removed.get(0);
 		String msg = "registered object is not the last operation's object";
-		assertEquals(msg, obj2, removedObj);
+		assertEquals(obj2, removedObj, msg);
 	}
 
 	@Test

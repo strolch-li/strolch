@@ -21,12 +21,12 @@ import li.strolch.service.api.ServiceArgument;
 import li.strolch.service.api.ServiceResult;
 import li.strolch.service.privilege.users.PrivilegeUserIdArgument;
 import li.strolch.service.test.AbstractRealmServiceTest;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.ZonedDateTime;
 import java.util.List;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class PersonalAccessTokenServiceTest extends AbstractRealmServiceTest<ServiceArgument, PrivilegeTokenResult> {
 
@@ -54,7 +54,7 @@ public class PersonalAccessTokenServiceTest extends AbstractRealmServiceTest<Ser
 		System.out.println("[DEBUG_LOG] Admin certificate: " + certificate);
 		System.out.println("[DEBUG_LOG] Admin roles: " + certificate.getUserRoles());
 		PrivilegeTokenResult result = getServiceHandler().doService(certificate, new GetPersonalAccessTokensService(), getArg);
-		assertTrue(result.getMessage(), result.isOk());
+		assertTrue(result.isOk(), result.getMessage());
 		List<PersonalAccessTokenRep> tokens = result.getTokens();
 		assertTrue(tokens.isEmpty());
 
@@ -68,14 +68,14 @@ public class PersonalAccessTokenServiceTest extends AbstractRealmServiceTest<Ser
 		createArg.arg.validTo = ZonedDateTime.now().plusDays(1);
 
 		PrivilegeTokenResult createResult = getServiceHandler().doService(certificate, createSvc, createArg);
-		assertTrue(createResult.getMessage(), createResult.isOk());
+		assertTrue(createResult.isOk(), createResult.getMessage());
 		String rawToken = createResult.getRawToken();
 		assertNotNull(rawToken);
 		assertTrue(rawToken.contains(":"));
 
 		// 3. Get tokens again (should have 1 token)
 		result = getServiceHandler().doService(certificate, new GetPersonalAccessTokensService(), getArg);
-		assertTrue(result.getMessage(), result.isOk());
+		assertTrue(result.isOk(), result.getMessage());
 		tokens = result.getTokens();
 		assertEquals(1, tokens.size());
 		assertEquals("Test Token", tokens.get(0).name());
@@ -88,11 +88,11 @@ public class PersonalAccessTokenServiceTest extends AbstractRealmServiceTest<Ser
 		removeArg.userId = tokenId; // Note: In this service userId is used for tokenId
 
 		ServiceResult removeResult = getServiceHandler().doService(certificate, removeSvc, removeArg);
-		assertTrue(removeResult.getMessage(), removeResult.isOk());
+		assertTrue(removeResult.isOk(), removeResult.getMessage());
 
 		// 5. Get tokens again (should be empty)
 		result = getServiceHandler().doService(certificate, new GetPersonalAccessTokensService(), getArg);
-		assertTrue(result.getMessage(), result.isOk());
+		assertTrue(result.isOk(), result.getMessage());
 		tokens = result.getTokens();
 		assertTrue(tokens.isEmpty());
 	}
@@ -110,7 +110,7 @@ public class PersonalAccessTokenServiceTest extends AbstractRealmServiceTest<Ser
 		createArg.arg.validTo = ZonedDateTime.now().plusDays(30);
 
 		PrivilegeTokenResult createResult = getServiceHandler().doService(certificate, createSvc, createArg);
-		assertTrue(createResult.getMessage(), createResult.isOk());
+		assertTrue(createResult.isOk(), createResult.getMessage());
 		String rawToken = createResult.getRawToken();
 		assertNotNull(rawToken);
 		assertTrue(rawToken.contains(":"));
@@ -121,7 +121,7 @@ public class PersonalAccessTokenServiceTest extends AbstractRealmServiceTest<Ser
 		getArg.username = "test";
 
 		PrivilegeTokenResult result = getServiceHandler().doService(certificate, new GetPersonalAccessTokensService(), getArg);
-		assertTrue(result.getMessage(), result.isOk());
+		assertTrue(result.isOk(), result.getMessage());
 		List<PersonalAccessTokenRep> tokens = result.getTokens();
 		assertEquals(1, tokens.size());
 		assertEquals("Service Token For Test User", tokens.get(0).name());
@@ -134,11 +134,11 @@ public class PersonalAccessTokenServiceTest extends AbstractRealmServiceTest<Ser
 		removeArg.userId = tokens.get(0).tokenId();
 
 		ServiceResult removeResult = getServiceHandler().doService(certificate, removeSvc, removeArg);
-		assertTrue(removeResult.getMessage(), removeResult.isOk());
+		assertTrue(removeResult.isOk(), removeResult.getMessage());
 
 		// 4. Verify empty
 		result = getServiceHandler().doService(certificate, new GetPersonalAccessTokensService(), getArg);
-		assertTrue(result.getMessage(), result.isOk());
+		assertTrue(result.isOk(), result.getMessage());
 		assertTrue(result.getTokens().isEmpty());
 	}
 }

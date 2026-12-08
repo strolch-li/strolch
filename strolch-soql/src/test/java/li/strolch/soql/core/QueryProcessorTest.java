@@ -17,8 +17,8 @@
 package li.strolch.soql.core;
 
 import li.strolch.model.StrolchRootElement;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.List;
@@ -55,7 +55,7 @@ public class QueryProcessorTest extends BaseTest {
 						+ "\"state\":\"Created\",\"parameterBags\":{\"testBag\":{\"id\":\"testBag\",\"name\":null,\"type\":null,"
 						+ "\"parameters\":{\"testId\":{\"id\":\"testId\",\"name\":null,\"type\":\"Float\",\"value\":100.0}}}}}]]}";
 
-		Assert.assertEquals(expected, processor.process(request, null).asJson().toString());
+		Assertions.assertEquals(expected, processor.process(request, null).asJson().toString());
 	}
 
 	/**
@@ -85,9 +85,9 @@ public class QueryProcessorTest extends BaseTest {
 			System.out.println(processor.process(request, null).asJson().toString());
 		} catch (Exception e) {
 			thrown = true;
-			Assert.assertTrue(e instanceof SOQLEvaluationException);
+			Assertions.assertTrue(e instanceof SOQLEvaluationException);
 		}
-		Assert.assertTrue(thrown);
+		Assertions.assertTrue(thrown);
 	}
 
 }

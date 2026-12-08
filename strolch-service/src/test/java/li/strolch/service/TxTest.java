@@ -27,10 +27,10 @@ import li.strolch.service.api.ServiceArgument;
 import li.strolch.service.api.ServiceResult;
 import li.strolch.service.test.AbstractRealmServiceTest;
 import li.strolch.utils.dbc.DBC;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TxTest extends AbstractRealmServiceTest<ServiceArgument, ServiceResult> {
 
@@ -175,10 +175,10 @@ public class TxTest extends AbstractRealmServiceTest<ServiceArgument, ServiceRes
 
 			try (StrolchTransaction tx = openTx(arg.realm)) {
 				Resource yellowBall = tx.getResourceBy("Ball", "yellow");
-				assertNotNull("Expected to find the yellow ball", yellowBall);
+				assertNotNull(yellowBall, "Expected to find the yellow ball");
 
 				Order myCarOrder = tx.getOrderBy("ProductionOrder", "myCarOrder");
-				assertNotNull("Expected to find the my car order", myCarOrder);
+				assertNotNull(myCarOrder, "Expected to find the my car order");
 			}
 
 			return ServiceResult.success();
@@ -213,7 +213,7 @@ public class TxTest extends AbstractRealmServiceTest<ServiceArgument, ServiceRes
 				txFailed = true;
 			}
 
-			assertTrue("TX should have failed as commitOnClose is missing!", txFailed);
+			assertTrue(txFailed, "TX should have failed as commitOnClose is missing!");
 
 			return ServiceResult.success();
 		}

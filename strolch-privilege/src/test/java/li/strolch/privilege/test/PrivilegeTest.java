@@ -29,10 +29,10 @@ import li.strolch.privilege.test.model.TestSystemUserActionDeny;
 import li.strolch.privilege.test.model.TestUserChallengeHandler;
 import li.strolch.utils.helper.ArraysHelper;
 import org.hamcrest.MatcherAssert;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +42,7 @@ import java.util.*;
 import static li.strolch.utils.helper.ExceptionHelper.getRootCause;
 import static li.strolch.utils.helper.ExceptionHelper.getRootCauseMessage;
 import static org.hamcrest.Matchers.containsString;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * JUnit for performing Privilege tests. This JUnit is by no means complete, but checks the bare minimum.br />
@@ -75,19 +75,19 @@ public class PrivilegeTest extends AbstractPrivilegeTest {
 
 	private static final Logger logger = LoggerFactory.getLogger(PrivilegeTest.class);
 
-	@BeforeClass
+	@BeforeAll
 	public static void init() {
 		removeConfigs(PrivilegeTest.class.getSimpleName());
 		prepareConfigs(PrivilegeTest.class.getSimpleName(), "PrivilegeConfig.xml", "PrivilegeUsers.xml",
 				"PrivilegeGroups.xml", "PrivilegeRoles.xml");
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void destroy() {
 		//removeConfigs(PrivilegeTest.class.getSimpleName());
 	}
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		initialize(PrivilegeTest.class.getSimpleName(), "PrivilegeConfig.xml");
 	}

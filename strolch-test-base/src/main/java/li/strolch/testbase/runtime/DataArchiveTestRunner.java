@@ -28,8 +28,8 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.runtime.privilege.PrivilegeHandler;
 
 import static li.strolch.model.ModelGenerator.*;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public class DataArchiveTestRunner {
 
@@ -59,7 +59,7 @@ public class DataArchiveTestRunner {
 		try (StrolchTransaction tx = this.realm.openTx(this.certificate, "test", false)) {
 			try (ArchiveTransaction archiveTx = this.archiveHandler.openArchiveTx(tx)) {
 				Resource archivedRes = archiveTx.getResourceBy(resource1.getType(), resource1.getId());
-				assertNull("Expected resource to not exist in archive!", archivedRes);
+				assertNull(archivedRes, "Expected resource to not exist in archive!");
 			}
 
 			tx.commitOnClose();
@@ -78,7 +78,7 @@ public class DataArchiveTestRunner {
 		try (StrolchTransaction tx = this.realm.openTx(this.certificate, "test", false)) {
 			try (ArchiveTransaction archiveTx = this.archiveHandler.openArchiveTx(tx)) {
 				Resource archivedRes = archiveTx.getResourceBy(resource1.getType(), resource1.getId());
-				assertNotNull("Expected resource to exist in archive after saving!", archivedRes);
+				assertNotNull(archivedRes, "Expected resource to exist in archive after saving!");
 			}
 
 			tx.commitOnClose();
@@ -94,7 +94,7 @@ public class DataArchiveTestRunner {
 		try (StrolchTransaction tx = this.realm.openTx(this.certificate, "test", false)) {
 			try (ArchiveTransaction archiveTx = this.archiveHandler.openArchiveTx(tx)) {
 				Order archivedOrder = archiveTx.getOrderBy(order1.getType(), order1.getId());
-				assertNull("Expected order to not exist in archive!", archivedOrder);
+				assertNull(archivedOrder, "Expected order to not exist in archive!");
 			}
 
 			tx.commitOnClose();
@@ -113,7 +113,7 @@ public class DataArchiveTestRunner {
 		try (StrolchTransaction tx = this.realm.openTx(this.certificate, "test", false)) {
 			try (ArchiveTransaction archiveTx = this.archiveHandler.openArchiveTx(tx)) {
 				Order archivedOrder = archiveTx.getOrderBy(order1.getType(), order1.getId());
-				assertNotNull("Expected order to exist in archive after saving!", archivedOrder);
+				assertNotNull(archivedOrder, "Expected order to exist in archive after saving!");
 			}
 
 			tx.commitOnClose();
@@ -129,7 +129,7 @@ public class DataArchiveTestRunner {
 		try (StrolchTransaction tx = this.realm.openTx(this.certificate, "test", false)) {
 			try (ArchiveTransaction archiveTx = this.archiveHandler.openArchiveTx(tx)) {
 				Activity archivedActivity = archiveTx.getActivityBy(activity1.getType(), activity1.getId());
-				assertNull("Expected activity to not exist in archive!", archivedActivity);
+				assertNull(archivedActivity, "Expected activity to not exist in archive!");
 			}
 
 			tx.commitOnClose();
@@ -148,7 +148,7 @@ public class DataArchiveTestRunner {
 		try (StrolchTransaction tx = this.realm.openTx(this.certificate, "test", false)) {
 			try (ArchiveTransaction archiveTx = this.archiveHandler.openArchiveTx(tx)) {
 				Activity archivedActivity = archiveTx.getActivityBy(activity1.getType(), activity1.getId());
-				assertNotNull("Expected activity to exist in archive after saving!", archivedActivity);
+				assertNotNull(archivedActivity, "Expected activity to exist in archive after saving!");
 			}
 
 			tx.commitOnClose();

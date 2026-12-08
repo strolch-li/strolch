@@ -17,8 +17,8 @@ package li.strolch.service.test;
 
 import li.strolch.service.api.ServiceHandler;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 
 import java.io.File;
 
@@ -31,7 +31,7 @@ public abstract class AbstractServiceTest {
 	private static final String CONFIG_SRC = "src/test/resources/withPrivilegeRuntime";
 	protected static RuntimeMock runtimeMock;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 
 		File rootPath = new File(RUNTIME_PATH);
@@ -41,7 +41,7 @@ public abstract class AbstractServiceTest {
 		runtimeMock.startContainer();
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (runtimeMock != null)
 			runtimeMock.destroyRuntime();

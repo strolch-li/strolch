@@ -16,15 +16,15 @@
 
 package li.strolch.utils.time;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.*;
 
 import static java.time.ZoneId.systemDefault;
 import static java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 import static li.strolch.utils.time.PeriodHelper.*;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class PeriodHelperTest {
 
@@ -88,7 +88,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2020, 1, 31).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2021, 1, 31).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P1Y"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -96,7 +96,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2020, 1, 31).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2022, 1, 31).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P2Y"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -104,7 +104,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2020, 2, 29).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2022, 2, 28).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P2Y"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -112,7 +112,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 2, 28).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2020, 2, 29).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P2Y"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -120,7 +120,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 2, 28).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 4, 30).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P2M"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -128,7 +128,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 2, 28).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 5, 31).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P3M"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -136,7 +136,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 3).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 8, 3).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P3M"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -144,7 +144,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 3).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 5, 6).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P3D"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -152,7 +152,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 3).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 5, 13).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P10D"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -160,7 +160,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 6, 8).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P10D"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -168,8 +168,8 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 6, 5).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P7D"));
-		assertEquals(shifted.toString(), expected, shifted);
-		assertEquals(shifted.toString(), expected.getDayOfWeek(), date.getDayOfWeek());
+		assertEquals(expected, shifted, shifted.toString());
+		assertEquals(expected.getDayOfWeek(), date.getDayOfWeek(), shifted.toString());
 	}
 
 	@Test
@@ -177,8 +177,8 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 6, 5).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P1W"));
-		assertEquals(shifted.toString(), expected, shifted);
-		assertEquals(shifted.toString(), expected.getDayOfWeek(), date.getDayOfWeek());
+		assertEquals(expected, shifted, shifted.toString());
+		assertEquals(expected.getDayOfWeek(), date.getDayOfWeek(), shifted.toString());
 	}
 
 	@Test
@@ -186,8 +186,8 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 6, 12).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P2W"));
-		assertEquals(shifted.toString(), expected, shifted);
-		assertEquals(shifted.toString(), expected.getDayOfWeek(), date.getDayOfWeek());
+		assertEquals(expected, shifted, shifted.toString());
+		assertEquals(expected.getDayOfWeek(), date.getDayOfWeek(), shifted.toString());
 	}
 
 	@Test
@@ -195,8 +195,8 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atStartOfDay(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 6, 12).atStartOfDay(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("P14D"));
-		assertEquals(shifted.toString(), expected, shifted);
-		assertEquals(shifted.toString(), expected.getDayOfWeek(), date.getDayOfWeek());
+		assertEquals(expected, shifted, shifted.toString());
+		assertEquals(expected.getDayOfWeek(), date.getDayOfWeek(), shifted.toString());
 	}
 
 	@Test
@@ -204,7 +204,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atTime(LocalTime.of(10, 0)).atZone(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 5, 29).atTime(LocalTime.of(18, 0)).atZone(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("PT8H"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -212,7 +212,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atTime(LocalTime.of(22, 0)).atZone(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 5, 30).atTime(LocalTime.of(6, 0)).atZone(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("PT8H"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -220,7 +220,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atTime(LocalTime.of(22, 0)).atZone(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 5, 30).atTime(LocalTime.of(22, 0)).atZone(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("PT24H"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -228,7 +228,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atTime(LocalTime.of(22, 0)).atZone(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 5, 29).atTime(LocalTime.of(22, 30)).atZone(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("PT30M"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -236,7 +236,7 @@ public class PeriodHelperTest {
 		ZonedDateTime date = LocalDate.of(2018, 5, 29).atTime(LocalTime.of(22, 45)).atZone(systemDefault());
 		ZonedDateTime expected = LocalDate.of(2018, 5, 29).atTime(LocalTime.of(23, 0)).atZone(systemDefault());
 		ZonedDateTime shifted = shiftDate(date, PeriodDuration.parse("PT15M"));
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -269,36 +269,36 @@ public class PeriodHelperTest {
 
 		// february
 		date = shiftMonths(date, 1);
-		assertEquals(date.toString(), Month.FEBRUARY, date.getMonth());
-		assertEquals(date.toString(), Month.FEBRUARY.length(true), date.getDayOfMonth());
+		assertEquals(Month.FEBRUARY, date.getMonth(), date.toString());
+		assertEquals(Month.FEBRUARY.length(true), date.getDayOfMonth(), date.toString());
 
 		// march
 		date = shiftMonths(date, 1);
-		assertEquals(date.toString(), Month.MARCH, date.getMonth());
-		assertEquals(date.toString(), Month.MARCH.length(true), date.getDayOfMonth());
+		assertEquals(Month.MARCH, date.getMonth(), date.toString());
+		assertEquals(Month.MARCH.length(true), date.getDayOfMonth(), date.toString());
 
 		// april
 		date = shiftMonths(date, 1);
-		assertEquals(date.toString(), Month.APRIL, date.getMonth());
-		assertEquals(date.toString(), Month.APRIL.length(true), date.getDayOfMonth());
+		assertEquals(Month.APRIL, date.getMonth(), date.toString());
+		assertEquals(Month.APRIL.length(true), date.getDayOfMonth(), date.toString());
 
 		// may
 		date = shiftMonths(date, 1);
-		assertEquals(date.toString(), Month.MAY, date.getMonth());
-		assertEquals(date.toString(), Month.MAY.length(true), date.getDayOfMonth());
+		assertEquals(Month.MAY, date.getMonth(), date.toString());
+		assertEquals(Month.MAY.length(true), date.getDayOfMonth(), date.toString());
 
 		// also when increase by multiple months
 		date = LocalDate.of(2020, 1, 31).atStartOfDay(systemDefault());
 
 		// march
 		date = shiftMonths(date, 2);
-		assertEquals(date.toString(), Month.MARCH, date.getMonth());
-		assertEquals(date.toString(), Month.MARCH.length(true), date.getDayOfMonth());
+		assertEquals(Month.MARCH, date.getMonth(), date.toString());
+		assertEquals(Month.MARCH.length(true), date.getDayOfMonth(), date.toString());
 
 		// june
 		date = shiftMonths(date, 3);
-		assertEquals(date.toString(), Month.JUNE, date.getMonth());
-		assertEquals(date.toString(), Month.JUNE.length(true), date.getDayOfMonth());
+		assertEquals(Month.JUNE, date.getMonth(), date.toString());
+		assertEquals(Month.JUNE.length(true), date.getDayOfMonth(), date.toString());
 
 	}
 
@@ -310,7 +310,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shiftedDate = shiftByMultipleOfPeriod(past, now, periodDuration);
 
 		assertTrue(shiftedDate.isBefore(now));
-		assertTrue(shiftedDate.toString(), shiftedDate.isAfter(now.minusMonths(2)));
+		assertTrue(shiftedDate.isAfter(now.minusMonths(2)), shiftedDate.toString());
 	}
 
 	@Test
@@ -319,9 +319,9 @@ public class PeriodHelperTest {
 		ZonedDateTime now = ZonedDateTime.now();
 		PeriodDuration periodDuration = PeriodDuration.parse("P1M");
 		ZonedDateTime shiftedDate = shiftByMultipleOfPeriod(past, now, periodDuration);
-		assertEquals(shiftedDate.toString(), 3, shiftedDate.getDayOfMonth());
-		assertTrue(shiftedDate.toString(), shiftedDate.isBefore(now));
-		assertTrue(shiftedDate.toString(), shiftedDate.isAfter(now.minusMonths(2)));
+		assertEquals(3, shiftedDate.getDayOfMonth(), shiftedDate.toString());
+		assertTrue(shiftedDate.isBefore(now), shiftedDate.toString());
+		assertTrue(shiftedDate.isAfter(now.minusMonths(2)), shiftedDate.toString());
 	}
 
 	@Test
@@ -331,7 +331,7 @@ public class PeriodHelperTest {
 		PeriodDuration periodDuration = PeriodDuration.parse("P7D");
 		ZonedDateTime shiftedDate = shiftByMultipleOfPeriod(past, now, periodDuration);
 
-		assertTrue(shiftedDate.toString(), shiftedDate.isAfter(now.minusDays(9)));
+		assertTrue(shiftedDate.isAfter(now.minusDays(9)), shiftedDate.toString());
 		assertTrue(shiftedDate.isBefore(now));
 		assertEquals(past.getDayOfWeek(), shiftedDate.getDayOfWeek());
 	}
@@ -345,7 +345,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shiftedDate = shiftByMultipleOfPeriod(past, now, periodDuration);
 
 		// since we are many years and months before now, and a year is 356 days and a month is 28 days, we inexact, but at least we must be a more than P7D before now
-		assertTrue(shiftedDate.toString(), shiftedDate.isBefore(now));
+		assertTrue(shiftedDate.isBefore(now), shiftedDate.toString());
 	}
 
 	@Test
@@ -357,7 +357,7 @@ public class PeriodHelperTest {
 		assertEquals(date1.getDayOfWeek(), shifted.getDayOfWeek());
 
 		ZonedDateTime expected = LocalDate.of(2019, 12, 30).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -369,7 +369,7 @@ public class PeriodHelperTest {
 		assertEquals(date1.getDayOfWeek(), shifted.getDayOfWeek());
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 26).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -381,7 +381,7 @@ public class PeriodHelperTest {
 		assertEquals(date1.getDayOfWeek(), shifted.getDayOfWeek());
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 21).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -392,7 +392,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(date1, date2, PeriodDuration.parse("P1D"));
 
 		ZonedDateTime expected = LocalDate.of(2020, 1, 1).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -403,7 +403,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(date1, date2, PeriodDuration.parse("P1D"));
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 27).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -414,7 +414,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(date1, date2, PeriodDuration.parse("P1D"));
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 27).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -425,7 +425,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P1Y"));
 
 		ZonedDateTime expected = LocalDate.of(2019, 6, 3).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -436,7 +436,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P2Y"));
 
 		ZonedDateTime expected = LocalDate.of(2019, 6, 3).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -447,7 +447,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P1M"));
 
 		ZonedDateTime expected = LocalDate.of(2020, 5, 3).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -458,7 +458,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P1M"));
 
 		ZonedDateTime expected = LocalDate.of(2020, 6, 3).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -469,7 +469,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P1M"));
 
 		ZonedDateTime expected = LocalDate.of(2020, 5, 3).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -480,7 +480,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P1M"));
 
 		ZonedDateTime expected = LocalDate.of(2020, 6, 30).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -491,7 +491,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P1M"));
 
 		ZonedDateTime expected = LocalDate.of(2020, 6, 30).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -502,7 +502,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P1M"));
 
 		ZonedDateTime expected = LocalDate.of(2020, 6, 30).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -513,7 +513,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P3M"));
 
 		ZonedDateTime expected = LocalDate.of(2020, 4, 30).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -525,7 +525,7 @@ public class PeriodHelperTest {
 		assertEquals(d1.getDayOfWeek(), shifted.getDayOfWeek());
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 27).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -537,7 +537,7 @@ public class PeriodHelperTest {
 		assertEquals(d1.getDayOfWeek(), shifted.getDayOfWeek());
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 20).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -549,7 +549,7 @@ public class PeriodHelperTest {
 		assertEquals(d1.getDayOfWeek(), shifted.getDayOfWeek());
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 24).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -561,7 +561,7 @@ public class PeriodHelperTest {
 		assertEquals(d1.getDayOfWeek(), shifted.getDayOfWeek());
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 20).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -573,7 +573,7 @@ public class PeriodHelperTest {
 		assertEquals(d1.getDayOfWeek(), shifted.getDayOfWeek());
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 24).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -584,7 +584,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P1D"));
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 26).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -595,7 +595,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P1D"));
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 26).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -606,7 +606,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P75D"));
 
 		ZonedDateTime expected = LocalDate.of(2021, 2, 13).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -617,7 +617,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("P75D"));
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 19).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -628,7 +628,7 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("PT8H"));
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 25).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 
 	@Test
@@ -639,6 +639,6 @@ public class PeriodHelperTest {
 		ZonedDateTime shifted = shiftByMultipleOfPeriod(d1, d2, PeriodDuration.parse("PT8H"));
 
 		ZonedDateTime expected = LocalDate.of(2021, 4, 25).atStartOfDay(ZoneId.systemDefault());
-		assertEquals(shifted.toString(), expected, shifted);
+		assertEquals(expected, shifted, shifted.toString());
 	}
 }

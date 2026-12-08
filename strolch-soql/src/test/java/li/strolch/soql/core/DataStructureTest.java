@@ -17,21 +17,21 @@
 package li.strolch.soql.core;
 
 import li.strolch.model.StrolchRootElement;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class DataStructureTest extends BaseTest {
 
 	Map<String, List<StrolchRootElement>> structure;
 
-	@Before
+	@BeforeEach
 	public void init() {
 		structure = new LinkedHashMap<>();
 		structure.put("r", getTestRessources(6));

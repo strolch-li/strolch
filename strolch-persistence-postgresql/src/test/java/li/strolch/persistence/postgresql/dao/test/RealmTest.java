@@ -27,10 +27,10 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.runtime.privilege.PrivilegeHandler;
 import li.strolch.testbase.runtime.AbstractModelTest;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
@@ -38,8 +38,8 @@ import static li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler.SCR
 import static li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler.SCRIPT_PREFIX_STROLCH;
 import static li.strolch.persistence.postgresql.dao.test.CachedDaoTest.DB_PASSWORD;
 import static li.strolch.persistence.postgresql.dao.test.CachedDaoTest.dropSchema;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public class RealmTest extends AbstractModelTest {
 
@@ -63,7 +63,7 @@ public class RealmTest extends AbstractModelTest {
 		return runtimeMock;
 	}
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() throws Exception {
 
 		dropSchema(RealmTest.class.getSimpleName(), SCRIPT_PREFIX_ARCHIVE, DB_URL1, TEST_USER1, DB_PASSWORD);
@@ -85,7 +85,7 @@ public class RealmTest extends AbstractModelTest {
 		assertEquals(DataType.xml, persistenceHandler.getDataType());
 	}
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.realmName = SECOND;
 	}
@@ -111,7 +111,7 @@ public class RealmTest extends AbstractModelTest {
 
 			try (StrolchTransaction tx = firstRealm.openTx(certificate, TEST, true)) {
 				Resource res = tx.getResourceBy(type, expectedId1);
-				assertEquals("Should find object previously added in same realm!", expectedRes1, res);
+				assertEquals(expectedRes1, res, "Should find object previously added in same realm!");
 			}
 		}
 
@@ -126,7 +126,7 @@ public class RealmTest extends AbstractModelTest {
 
 			try (StrolchTransaction tx = secondRealm.openTx(certificate, TEST, true)) {
 				Resource res = tx.getResourceBy(type, expectedId2);
-				assertEquals("Should find object previously added in same realm!", expectedRes2, res);
+				assertEquals(expectedRes2, res, "Should find object previously added in same realm!");
 			}
 		}
 
@@ -134,12 +134,12 @@ public class RealmTest extends AbstractModelTest {
 			StrolchRealm secondRealm = runtimeMock.getRealm(SECOND);
 			try (StrolchTransaction tx = secondRealm.openTx(certificate, TEST, true)) {
 				Resource res = tx.getResourceBy(type, expectedId1);
-				assertNull("Should not find object added in differenct realm!", res);
+				assertNull(res, "Should not find object added in differenct realm!");
 			}
 		}
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (runtimeMock != null)
 			runtimeMock.destroyRuntime();

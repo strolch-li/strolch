@@ -16,8 +16,8 @@
 
 package li.strolch.utils.helper;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,14 +30,14 @@ import java.util.Set;
 import static li.strolch.utils.helper.FileHelper.getTempFile;
 import static li.strolch.utils.helper.StringHelper.normalizeLength;
 import static li.strolch.utils.helper.TempFileOptions.*;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class FileHelperTest {
 	private static final Logger logger = LoggerFactory.getLogger(FileHelperTest.class);
 
 	private static File tempPath;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		tempPath = new File(System.getProperty("java.io.tmpdir"));
 	}

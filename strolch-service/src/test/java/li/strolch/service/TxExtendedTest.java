@@ -29,7 +29,7 @@ import li.strolch.service.api.Service;
 import li.strolch.service.api.ServiceArgument;
 import li.strolch.service.api.ServiceResult;
 import li.strolch.service.test.AbstractRealmServiceTest;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
@@ -37,7 +37,7 @@ import java.util.Optional;
 
 import static li.strolch.model.ModelGenerator.BAG_ID;
 import static li.strolch.model.StrolchModelConstants.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class TxExtendedTest extends AbstractRealmServiceTest<ServiceArgument, ServiceResult> {
 

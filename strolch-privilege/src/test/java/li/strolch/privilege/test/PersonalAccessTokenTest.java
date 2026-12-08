@@ -23,9 +23,9 @@ import li.strolch.privilege.model.PersonalAccessTokenRep;
 import li.strolch.privilege.model.Privilege;
 import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.privilege.model.internal.Role;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -35,20 +35,20 @@ import java.util.Set;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class PersonalAccessTokenTest extends AbstractPrivilegeTest {
 
 	private static final String TARGET_DIR = PersonalAccessTokenTest.class.getSimpleName();
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		prepareConfigs(TARGET_DIR, "PrivilegeConfig.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
 				"PrivilegeRoles.xml");
 		initialize(TARGET_DIR, "PrivilegeConfig.xml");
 	}
 
-	@After
+	@AfterEach
 	public void destroy() {
 		removeConfigs(TARGET_DIR);
 	}
@@ -79,8 +79,7 @@ public class PersonalAccessTokenTest extends AbstractPrivilegeTest {
 		assertNotNull(apiCert);
 		assertEquals("admin", apiCert.getUsername());
 		assertTrue(apiCert.getUsage().isApi());
-		assertTrue("PAT-derived session ID should have the session marker",
-				apiCert.getSessionId().startsWith("session-"));
+		assertTrue(apiCert.getSessionId().startsWith("session-"), "PAT-derived session ID should have the session marker");
 
 		// Verify last used updated
 		tokens = this.privilegeHandler.getPersonalAccessTokens(cert);

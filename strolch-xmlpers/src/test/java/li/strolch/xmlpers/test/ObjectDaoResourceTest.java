@@ -23,8 +23,8 @@ import li.strolch.xmlpers.test.impl.TestConstants;
 import li.strolch.xmlpers.test.model.ModelBuilder;
 import li.strolch.xmlpers.test.model.MyModel;
 import org.hamcrest.MatcherAssert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +33,7 @@ import java.util.Properties;
 import static li.strolch.xmlpers.test.impl.TestConstants.TYPE_RES;
 import static li.strolch.xmlpers.test.model.ModelBuilder.*;
 import static org.hamcrest.Matchers.containsString;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -42,7 +42,7 @@ public class ObjectDaoResourceTest extends AbstractPersistenceTest {
 
 	private static final String BASEPATH = "target/db/ObjectDaoTest/";
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		cleanPath(BASEPATH);
 	}
@@ -165,7 +165,7 @@ public class ObjectDaoResourceTest extends AbstractPersistenceTest {
 			SubTypeRef subTypeRef = tx.getManager().getObjectRefCache().getSubTypeRef(TestConstants.TYPE_RES, type);
 			ObjectDao objectDao = tx.getObjectDao();
 			resources = objectDao.queryAll(subTypeRef, file -> true);
-			assertEquals("Expected to find 10 entries!", 10, resources.size());
+			assertEquals(10, resources.size(), "Expected to find 10 entries!");
 
 			// delete them all
 			objectDao.removeAll(resources);
@@ -176,7 +176,7 @@ public class ObjectDaoResourceTest extends AbstractPersistenceTest {
 			SubTypeRef subTypeRef = tx.getManager().getObjectRefCache().getSubTypeRef(TestConstants.TYPE_RES, type);
 			ObjectDao objectDao = tx.getObjectDao();
 			resources = objectDao.queryAll(subTypeRef, file -> true);
-			assertEquals("Expected to find 0 entries!", 0, resources.size());
+			assertEquals(0, resources.size(), "Expected to find 0 entries!");
 		}
 	}
 
@@ -199,7 +199,7 @@ public class ObjectDaoResourceTest extends AbstractPersistenceTest {
 		try (PersistenceTransaction tx = this.persistenceManager.openTx()) {
 			ObjectRef objectRef = tx.getManager().getObjectRefCache().getIdOfSubTypeRef(classType, subType, id);
 			MyModel resource = tx.getObjectDao().queryById(objectRef);
-			assertNotNull("Expected to read resource by ID", resource);
+			assertNotNull(resource, "Expected to read resource by ID");
 		}
 
 		// delete by id
@@ -212,7 +212,7 @@ public class ObjectDaoResourceTest extends AbstractPersistenceTest {
 		try (PersistenceTransaction tx = this.persistenceManager.openTx()) {
 			ObjectRef objectRef = tx.getManager().getObjectRefCache().getIdOfSubTypeRef(classType, subType, id);
 			MyModel resource = tx.getObjectDao().queryById(objectRef);
-			assertNull("Expected that resource was deleted by ID, thus can not be read anymore", resource);
+			assertNull(resource, "Expected that resource was deleted by ID, thus can not be read anymore");
 		}
 	}
 

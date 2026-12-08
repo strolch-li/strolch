@@ -19,8 +19,8 @@ import li.strolch.db.DbException;
 import li.strolch.db.DbSchemaVersionCheck;
 import li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler;
 import li.strolch.utils.Version;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -38,7 +38,7 @@ import static li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler.SCR
 import static li.strolch.persistence.postgresql.dao.test.CachedDaoTest.*;
 import static li.strolch.runtime.StrolchConstants.DEFAULT_REALM;
 import static li.strolch.runtime.configuration.DbConnectionBuilder.overridePostgresqlHost;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -47,7 +47,7 @@ public class DbSchemaCreationTest {
 
 	private static final Logger logger = LoggerFactory.getLogger(DbSchemaCreationTest.class);
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() throws Exception {
 		dropSchema(DbSchemaCreationTest.class.getSimpleName(), SCRIPT_PREFIX_ARCHIVE, DB_URL, DB_USERNAME, DB_PASSWORD);
 		dropSchema(DbSchemaCreationTest.class.getSimpleName(), SCRIPT_PREFIX_STROLCH, DB_URL, DB_USERNAME, DB_PASSWORD);

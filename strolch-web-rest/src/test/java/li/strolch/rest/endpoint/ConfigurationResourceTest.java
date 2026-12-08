@@ -23,22 +23,22 @@ import jakarta.ws.rs.core.Response;
 import li.strolch.rest.inspector.test.AbstractRestfulTest;
 import li.strolch.testbase.runtime.RuntimeMock;
 import org.glassfish.jersey.server.ResourceConfig;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
 import static li.strolch.rest.StrolchRestfulConstants.DATA;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class ConfigurationResourceTest extends AbstractRestfulTest {
 
 	private static final String RUNTIME_PATH = "target/StrolchConfigurationResourceTest/";
 	private static final String CONFIG_SRC = "src/test/resources/configtest";
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() throws IllegalArgumentException {
 		File rootPath = new File(RUNTIME_PATH);
 		File configSrc = new File(CONFIG_SRC);
@@ -47,7 +47,7 @@ public class ConfigurationResourceTest extends AbstractRestfulTest {
 		runtimeMock.startContainer();
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		RuntimeMock runtimeMock = new RuntimeMock();
 		runtimeMock.mockRuntime(new File(RUNTIME_PATH), new File(CONFIG_SRC));

@@ -16,18 +16,18 @@
 
 package li.strolch.utils.collections;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ImmutableMapOfMapsTest {
 
 	private MapOfMaps<String, String, Integer> mapOfMaps;
 
-	@Before
+	@BeforeEach
 	public void setUp() {
 		MapOfMaps<String, String, Integer> mapOfMaps = new MapOfMaps<>();
 		mapOfMaps.addMap("Key1", Map.of("fruits", 1));
@@ -35,46 +35,49 @@ public class ImmutableMapOfMapsTest {
 		this.mapOfMaps = MapOfMaps.copyOf(mapOfMaps);
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testPutAllWhenImmutable_ShouldThrowException() {
-		MapOfMaps<String, String, Integer> otherMap = new MapOfMaps<>();
-		otherMap.addMap("Key3", Map.of("fruits", 2));
-		this.mapOfMaps.putAll(otherMap);
+		assertThrows(UnsupportedOperationException.class, () -> {
+			MapOfMaps<String, String, Integer> otherMap = new MapOfMaps<>();
+			otherMap.addMap("Key3", Map.of("fruits", 2));
+			this.mapOfMaps.putAll(otherMap);
+		});
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testAddElementWhenImmutable_ShouldThrowException() {
-		this.mapOfMaps.addElement("Key1", "fruits", 1);
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfMaps.addElement("Key1", "fruits", 1));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testAddListWhenImmutable_ShouldThrowException() {
-		this.mapOfMaps.addMap("Key1", Map.of("fruits", 2));
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfMaps.addMap("Key1", Map.of("fruits", 2)));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testRemoveElementWhenImmutable_ShouldThrowException() {
-		this.mapOfMaps.removeElement("Key1", "fruits");
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfMaps.removeElement("Key1", "fruits"));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testRemoveListWhenImmutable_ShouldThrowException() {
-		this.mapOfMaps.removeMap("Key1");
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfMaps.removeMap("Key1"));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testClearWhenImmutable_ShouldThrowException() {
-		this.mapOfMaps.clear();
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfMaps.clear());
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testComputeIfAbsentWhenImmutable_ShouldThrowException() {
-		this.mapOfMaps.computeIfAbsent("Key1", _ -> Map.of("fruits", 2));
+		assertThrows(UnsupportedOperationException.class,
+				() -> this.mapOfMaps.computeIfAbsent("Key1", _ -> Map.of("fruits", 2)));
 	}
 
-	@Test(expected = UnsupportedOperationException.class)
+	@Test
 	public void testGeMapThenPutWhenImmutable_ShouldThrowException() {
-		this.mapOfMaps.getMap("Key1").put("fruits", 2);
+		assertThrows(UnsupportedOperationException.class, () -> this.mapOfMaps.getMap("Key1").put("fruits", 2));
 	}
 
 	@Test

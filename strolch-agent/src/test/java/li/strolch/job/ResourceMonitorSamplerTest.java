@@ -25,7 +25,7 @@ import li.strolch.job.ResourceMonitorSampler.Metric;
 import li.strolch.job.ResourceMonitorSampler.MetricsSource;
 import li.strolch.job.ResourceMonitorSampler.Snapshot;
 import li.strolch.job.ResourceMonitorSampler.Status;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -34,8 +34,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public class ResourceMonitorSamplerTest {
 

@@ -20,12 +20,12 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.runtime.StrolchConstants;
 import li.strolch.testbase.runtime.AbstractModelTest;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 
 import java.io.File;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class XmlCachedDaoTest extends AbstractModelTest {
 
@@ -39,7 +39,7 @@ public class XmlCachedDaoTest extends AbstractModelTest {
 		return runtimeMock;
 	}
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 
 		File rootPath = new File(RUNTIME_PATH);
@@ -53,12 +53,12 @@ public class XmlCachedDaoTest extends AbstractModelTest {
 		try (StrolchTransaction tx = runtimeMock
 				.getRealm(StrolchConstants.DEFAULT_REALM)
 				.openTx(certificate, "test", true)) {
-			assertTrue("Model was not properly initialized!", tx.hasResource("Template", "TestType"));
-			assertTrue("Model was not properly initialized!", tx.hasOrder("Template", "MyTestOrder"));
+			assertTrue(tx.hasResource("Template", "TestType"), "Model was not properly initialized!");
+			assertTrue(tx.hasOrder("Template", "MyTestOrder"), "Model was not properly initialized!");
 		}
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		runtimeMock.destroyRuntime();
 	}

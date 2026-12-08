@@ -27,15 +27,15 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.search.ExpressionsSupport;
 import li.strolch.search.OrderSearch;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class SimpleModelTest {
 
@@ -45,14 +45,14 @@ public class SimpleModelTest {
 	private static RuntimeMock runtimeMock;
 	private static Certificate certificate;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		runtimeMock = new RuntimeMock().mockRuntime(RUNTIME_PATH, CONFIG_SRC);
 		runtimeMock.startContainer();
 		certificate = runtimeMock.loginTest();
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (runtimeMock != null) {
 			runtimeMock.logout(certificate);

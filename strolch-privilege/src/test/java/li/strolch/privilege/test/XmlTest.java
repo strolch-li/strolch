@@ -25,8 +25,8 @@ import li.strolch.privilege.xml.*;
 import li.strolch.utils.helper.FileHelper;
 import li.strolch.utils.helper.XmlHelper;
 import org.hamcrest.MatcherAssert;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,7 +43,7 @@ import java.util.*;
 import static li.strolch.utils.helper.StringHelper.toHexString;
 import static li.strolch.utils.iso8601.ISO8601.parseToZdt;
 import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -55,7 +55,7 @@ public class XmlTest {
 	public static final String SRC_TEST = "src/test/resources/config/";
 	public static final Logger logger = LoggerFactory.getLogger(XmlTest.class);
 
-	@BeforeClass
+	@BeforeAll
 	public static void init() {
 
 		cleanUp();

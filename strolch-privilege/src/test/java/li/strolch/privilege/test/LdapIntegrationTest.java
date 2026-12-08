@@ -21,9 +21,9 @@ import li.strolch.privilege.helper.RemoteGroupMappingModel;
 import li.strolch.privilege.ldap.LinuxLdapQuery;
 import li.strolch.privilege.ldap.LinuxLdapQueryContext;
 import li.strolch.privilege.model.internal.User;
-import org.junit.BeforeClass;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import javax.naming.directory.SearchResult;
 import java.util.HashMap;
@@ -32,14 +32,14 @@ import java.util.Map;
 
 import static li.strolch.privilege.helper.XmlConstants.PARAM_BASE_PATH;
 import static li.strolch.privilege.ldap.WindowsLdapQueryContext.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
-@Ignore("This test requires a running LDAP server")
+@Disabled("This test requires a running LDAP server")
 public class LdapIntegrationTest {
 
 	private static LinuxLdapQueryContext queryContext;
 
-	@BeforeClass
+	@BeforeAll
 	public static void setUpBeforeClass() {
 
 		Map<String, String> parameterMap = new HashMap<>();
