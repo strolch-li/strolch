@@ -1,6 +1,6 @@
 # Parameter Memory Footprint Baseline
 
-`strolch-model` contains an opt-in JUnit 4 baseline for measuring the current generic Parameter model before low-risk or compact storage optimizations are implemented.
+`strolch-model` contains an opt-in Jupiter test baseline for measuring the current generic Parameter model before low-risk or compact storage optimizations are implemented.
 
 Run it from the repository root with:
 

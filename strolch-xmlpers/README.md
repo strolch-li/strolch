@@ -10,7 +10,7 @@ XmlPers is built by Maven3 and has very few external dependencies. The current d
 * li.strolch.utils
 * slf4j 1.7.2
 * slf4j-log4j bindings (only during tests)
-* JUnit 4.10 (only during tests)
+* JUnit 5 Jupiter (only during tests)
 
 Features
 ------------------------

@@ -121,7 +121,6 @@
         <swagger-v3.version>2.2.55</swagger-v3.version>
 
         <!-- test time dependencies -->
-        <junit.version>4.13.2</junit.version>
         <!-- keep in sync with the JUnit 5 version pulled in by jersey-test-framework-core -->
         <junit5.version>5.12.2</junit5.version>
         <hamcrest.version>2.2</hamcrest.version>
@@ -430,19 +429,7 @@
                 <scope>provided</scope>
             </dependency>
 
-            <!-- test -->
-            <dependency>
-                <groupId>junit</groupId>
-                <artifactId>junit</artifactId>
-                <version>${junit.version}</version>
-                <scope>test</scope>
-            </dependency>
-            <!--
-              ~ Aligns the JUnit 5 platform, jupiter and vintage versions. Required because
-              ~ jersey-test-framework-core pulls in junit-jupiter transitively, which makes surefire
-              ~ switch to the JUnitPlatformProvider. Without the vintage engine our JUnit 4 tests are
-              ~ then no longer discovered, and surefire silently runs no tests at all.
-              -->
+            <!-- JUnit BOM aligns JUnit Platform and Jupiter with Jersey test dependencies. -->
             <dependency>
                 <groupId>org.junit</groupId>
                 <artifactId>junit-bom</artifactId>
@@ -468,18 +455,8 @@
 
     <dependencies>
         <dependency>
-            <groupId>junit</groupId>
-            <artifactId>junit</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.vintage</groupId>
-            <artifactId>junit-vintage-engine</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
