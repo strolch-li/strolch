@@ -1,6 +1,6 @@
 # Testing
 
-The project uses **JUnit 4** for unit and integration testing.
+The project uses **JUnit 5 (Jupiter)** for unit and integration testing.
 
 ## Running Tests
 
@@ -27,8 +27,10 @@ mvn test -Dtest=SimpleTest
 
 1. Create a new test class in the `src/test/java` directory of the relevant module.
 2. Follow the naming convention `*Test.java`.
-3. Use `@Test` annotation for test methods.
+3. Use `org.junit.jupiter.api.Test` and Jupiter lifecycle annotations such as `@BeforeEach`, `@AfterEach`, `@BeforeAll`, and `@AfterAll`.
 4. Ensure the package name matches the directory structure.
+5. Put assertion messages after the condition or expected/actual values.
+6. Keep `@BeforeAll` and `@AfterAll` methods static unless the class uses `@TestInstance(TestInstance.Lifecycle.PER_CLASS)`.
 
 ## Strolch Testing
 
@@ -39,14 +41,14 @@ For Strolch-specific testing (Services, Commands, Searches), please refer to the
 ```java
 package ch.atexxi.model;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class SimpleTest {
 	@Test
 	public void testTrue() {
-		assertTrue(true);
+		assertTrue(true, "Condition should be true");
 	}
 }
 ```

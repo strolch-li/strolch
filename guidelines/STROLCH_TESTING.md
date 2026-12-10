@@ -13,24 +13,29 @@ The `RuntimeMock` class (from `li.strolch.testbase.runtime`) is the central tool
 - If a component's behavior needs to be controlled, provide a concrete test component and configure it in the runtime instead of substituting a proxy or mock.
 
 ### Usage
-- **Initialization**: Typically done in a `@BeforeClass` method.
+- **Initialization**: Typically done in a `@BeforeAll` method.
 - **Environment**: It creates a runtime directory in `target/` and copies configuration from a source directory (e.g., `src/test/resources/runtime`).
-- **Lifecycle**: Ensure you call `startContainer()` in `@BeforeClass` and `destroyRuntime()` in `@AfterClass`.
+- **Lifecycle**: Ensure you call `startContainer()` in `@BeforeAll` and `destroyRuntime()` in `@AfterAll`.
+- **Class callbacks**: Keep `@BeforeAll` and `@AfterAll` methods static unless the class explicitly uses `@TestInstance(TestInstance.Lifecycle.PER_CLASS)`.
 
 ```java
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
 private static final String TARGET_PATH = "target/" + MyTest.class.getSimpleName();
 private static final String SOURCE_PATH = "src/test/resources/runtime";
 private static RuntimeMock runtimeMock;
 private static Certificate cert;
 
-@BeforeClass
+@BeforeAll
 public static void beforeClass() {
 	runtimeMock = new RuntimeMock().mockRuntime(TARGET_PATH, SOURCE_PATH);
 	runtimeMock.startContainer();
 	cert = runtimeMock.loginTest();
 }
 
-@AfterClass
+@AfterAll
 public static void afterClass() {
 	if (cert != null)
 		runtimeMock.logout(cert);
@@ -71,6 +76,10 @@ Services are best tested by extending `AbstractServiceTest`.
 - **Transactions**: `AbstractServiceTest` manages the `RuntimeMock` lifecycle.
 
 ```java
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 public class MyServiceTest extends AbstractServiceTest {
 	@Test
 	public void shouldPerformService() {
@@ -102,10 +111,14 @@ Commands should be tested for both success and failure (rollback) scenarios, oft
 
 Search tests verify that data retrieval logic works as expected against a populated model.
 
-- **Population**: Use a transaction in `@BeforeClass` or a `@Before` method to add test Resources/Orders to the realm.
+- **Population**: Use a transaction in `@BeforeAll` or `@BeforeEach` to add test Resources/Orders to the realm.
 - **Execution**: Run the Search within a read-only transaction and assert the results.
 
 ```java
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 @Test
 public void shouldFindResources() {
 	Certificate cert = runtimeMock.loginTest();
