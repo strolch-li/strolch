@@ -1,6 +1,6 @@
 # Testing
 
-The project uses **JUnit 5 (Jupiter)** for unit and integration testing.
+The project uses **JUnit 6.1.3 (Jupiter)** for unit and integration testing.
 
 ## Running Tests
 
