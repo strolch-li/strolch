@@ -16,15 +16,15 @@
 package li.strolch.utils.dbc;
 
 import li.strolch.utils.dbc.DBC.DbcException;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.text.MessageFormat;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.StringContains.containsString;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * The class <code>DBCTest</code> contains tests for the class <code>{@link DBC}</code>.
@@ -53,7 +53,7 @@ public class DBCTest {
 		Object value2 = new Object();
 		String msg = MessageFormat.format("{0}: {1} != {2}", "", value1, value2);
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class,
+		DbcException dbcException = Assertions.assertThrows(DbcException.class,
 				() -> DBC.PRE.assertEquals(msg, value1, value2));
 
 		assertThat(dbcException.getMessage(), containsString(msg));
@@ -67,7 +67,7 @@ public class DBCTest {
 		Object value2 = new Object();
 		String msg = MessageFormat.format("{0}: {1} != {2}", "", null, value2);
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class,
+		DbcException dbcException = Assertions.assertThrows(DbcException.class,
 				() -> DBC.PRE.assertEquals(msg, null, value2));
 
 		assertThat(dbcException.getMessage(), containsString(msg));
@@ -82,7 +82,7 @@ public class DBCTest {
 
 		String msg = MessageFormat.format("{0}: {1} != {2}", "", value1, null);
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class,
+		DbcException dbcException = Assertions.assertThrows(DbcException.class,
 				() -> DBC.PRE.assertEquals(msg, value1, null));
 
 		assertThat(dbcException.getMessage(), containsString(msg));
@@ -115,7 +115,7 @@ public class DBCTest {
 		String ex = "{0}: {1} == {2}";
 		String expectedMsg = MessageFormat.format(ex, msg, null, null);
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class,
+		DbcException dbcException = Assertions.assertThrows(DbcException.class,
 				() -> DBC.PRE.assertNotEquals(expectedMsg, null, null));
 
 		assertThat(dbcException.getMessage(), containsString(msg));
@@ -167,7 +167,7 @@ public class DBCTest {
 		String ex = "{0}: {1} == {2}";
 		String expectedMsg = MessageFormat.format(ex, msg, value1, value2);
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class,
+		DbcException dbcException = Assertions.assertThrows(DbcException.class,
 				() -> DBC.PRE.assertNotEquals(expectedMsg, value1, value2));
 
 		assertThat(dbcException.getMessage(), containsString(msg));
@@ -192,7 +192,7 @@ public class DBCTest {
 		String msg = "";
 		File file = new File("srcc");
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class, () -> DBC.PRE.assertExists(msg, file));
+		DbcException dbcException = Assertions.assertThrows(DbcException.class, () -> DBC.PRE.assertExists(msg, file));
 
 		assertThat(dbcException.getMessage(), containsString("Illegal situation as file (srcc) does not exist:"));
 	}
@@ -205,7 +205,7 @@ public class DBCTest {
 		String msg = "";
 		boolean value = true;
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class, () -> DBC.PRE.assertFalse(msg, value));
+		DbcException dbcException = Assertions.assertThrows(DbcException.class, () -> DBC.PRE.assertFalse(msg, value));
 
 		assertThat(dbcException.getMessage(), containsString("Expected false, but was true: "));
 	}
@@ -231,7 +231,7 @@ public class DBCTest {
 		String msg = "Illegal empty value: ";
 		String value = "";
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class, () -> DBC.PRE.assertNotEmpty(msg, value));
+		DbcException dbcException = Assertions.assertThrows(DbcException.class, () -> DBC.PRE.assertNotEmpty(msg, value));
 
 		assertThat(dbcException.getMessage(), containsString("Illegal empty value: "));
 	}
@@ -268,7 +268,7 @@ public class DBCTest {
 		String msg = "";
 		File file = new File("src");
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class, () -> DBC.PRE.assertNotExists(msg, file));
+		DbcException dbcException = Assertions.assertThrows(DbcException.class, () -> DBC.PRE.assertNotExists(msg, file));
 
 		assertEquals("Illegal situation as file (src) exists: ", dbcException.getMessage());
 	}
@@ -283,7 +283,7 @@ public class DBCTest {
 		String ex = "{0}: Illegal null value";
 		String expectedMsg = MessageFormat.format(ex, msg, null);
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class,
+		DbcException dbcException = Assertions.assertThrows(DbcException.class,
 				() -> DBC.PRE.assertNotNull(expectedMsg, null));
 
 		assertThat(dbcException.getMessage(), containsString(msg));
@@ -311,7 +311,7 @@ public class DBCTest {
 
 		String msg = MessageFormat.format("{0}: {1} != null", "", value);
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class, () -> DBC.PRE.assertNull(msg, value));
+		DbcException dbcException = Assertions.assertThrows(DbcException.class, () -> DBC.PRE.assertNull(msg, value));
 
 		assertThat(dbcException.getMessage(), containsString(msg));
 	}
@@ -336,7 +336,7 @@ public class DBCTest {
 		String msg = "";
 		boolean value = false;
 
-		DbcException dbcException = Assert.assertThrows(DbcException.class, () -> DBC.PRE.assertTrue(msg, value));
+		DbcException dbcException = Assertions.assertThrows(DbcException.class, () -> DBC.PRE.assertTrue(msg, value));
 
 		assertEquals("Expected true, but was false: ", dbcException.getMessage());
 	}

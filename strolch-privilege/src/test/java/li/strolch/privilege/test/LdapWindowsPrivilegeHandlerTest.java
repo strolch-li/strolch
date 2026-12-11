@@ -17,21 +17,21 @@
 package li.strolch.privilege.test;
 
 import li.strolch.privilege.model.Certificate;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class LdapWindowsPrivilegeHandlerTest extends AbstractPrivilegeTest {
 
-	@BeforeClass
+	@BeforeAll
 	public static void init() throws IOException {
 		removeConfigs(LdapWindowsPrivilegeHandlerTest.class.getSimpleName());
 		prepareConfigs(LdapWindowsPrivilegeHandlerTest.class.getSimpleName(), "PrivilegeConfigLdapWindows.xml", "PrivilegeUsers.xml",
@@ -40,7 +40,7 @@ public class LdapWindowsPrivilegeHandlerTest extends AbstractPrivilegeTest {
 				new File("target/" + LdapWindowsPrivilegeHandlerTest.class.getSimpleName(), "LdapGroupsConfig.json").toPath());
 	}
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		initialize(LdapWindowsPrivilegeHandlerTest.class.getSimpleName(), "PrivilegeConfigLdapWindows.xml");
 	}
@@ -50,7 +50,7 @@ public class LdapWindowsPrivilegeHandlerTest extends AbstractPrivilegeTest {
 		assertNotNull(this.privilegeHandler);
 	}
 
-	@Ignore("This test requires a running LDAP server")
+	@Disabled("This test requires a running LDAP server")
 	@Test
 	public void shouldLoginTest1() {
 		Certificate cert = this.privilegeHandler.authenticate("test1", "test".toCharArray(), false);
@@ -59,7 +59,7 @@ public class LdapWindowsPrivilegeHandlerTest extends AbstractPrivilegeTest {
 		assertEquals("LocationA", cert.getLocation());
 	}
 
-	@Ignore("This test requires a running LDAP server")
+	@Disabled("This test requires a running LDAP server")
 	@Test
 	public void shouldLoginTest2() {
 		Certificate cert = this.privilegeHandler.authenticate("test2", "test".toCharArray(), false);

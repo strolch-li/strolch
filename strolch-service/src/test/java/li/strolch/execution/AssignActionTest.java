@@ -35,15 +35,15 @@ import li.strolch.model.timevalue.impl.IntegerValue;
 import li.strolch.model.timevalue.impl.ValueChange;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.SortedSet;
 
 import static li.strolch.model.ModelGenerator.*;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Martin Smock <martin.smock@bluewin.ch>
@@ -55,7 +55,7 @@ public class AssignActionTest {
 	private static RuntimeMock runtimeMock;
 	private static StrolchTransaction tx;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		runtimeMock = new RuntimeMock();
 		runtimeMock.mockRuntime(RUNTIME_PATH, CONFIG_SRC);
@@ -64,7 +64,7 @@ public class AssignActionTest {
 		tx = runtimeMock.openUserTx(runtimeMock.loginTest(), false);
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (runtimeMock != null)
 			runtimeMock.destroyRuntime();
@@ -74,7 +74,7 @@ public class AssignActionTest {
 	private Resource targetResource;
 	private Action action;
 
-	@Before
+	@BeforeEach
 	public void init() {
 
 		// add initial resource with integer state variable

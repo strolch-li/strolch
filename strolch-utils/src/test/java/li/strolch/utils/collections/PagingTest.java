@@ -15,12 +15,12 @@
  */
 package li.strolch.utils.collections;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert von Burg &lt;eitch@eitchnet.ch&gt;

@@ -23,12 +23,12 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import li.strolch.rest.inspector.test.AbstractRestfulTest;
 import li.strolch.utils.iso8601.ISO8601;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.time.ZonedDateTime;
 import java.util.Base64;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class PersonalAccessTokenResourceTest extends AbstractRestfulTest {
 

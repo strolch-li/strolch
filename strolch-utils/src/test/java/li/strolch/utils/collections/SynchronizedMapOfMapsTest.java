@@ -17,8 +17,8 @@
 package li.strolch.utils.collections;
 
 import li.strolch.utils.ThreadHelper;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,7 +29,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static li.strolch.utils.collections.SynchronizedCollections.synchronizedMapOfMaps;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class SynchronizedMapOfMapsTest {
 
@@ -37,7 +37,7 @@ public class SynchronizedMapOfMapsTest {
 
 	private ExecutorService executorService;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.executorService = Executors.newCachedThreadPool();
 	}

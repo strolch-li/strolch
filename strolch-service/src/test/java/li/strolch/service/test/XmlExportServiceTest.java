@@ -20,14 +20,14 @@ import li.strolch.service.*;
 import li.strolch.service.api.ServiceResult;
 import li.strolch.service.api.ServiceResultState;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
 import static li.strolch.model.StrolchModelConstants.TEMPLATE;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -39,7 +39,7 @@ public class XmlExportServiceTest {
 	protected static RuntimeMock runtimeMock;
 	private static Certificate certificate;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 
 		File rootPath = new File(RUNTIME_PATH);
@@ -51,7 +51,7 @@ public class XmlExportServiceTest {
 		certificate = runtimeMock.getPrivilegeHandler().authenticate("test", "test".toCharArray());
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		runtimeMock.destroyRuntime();
 	}

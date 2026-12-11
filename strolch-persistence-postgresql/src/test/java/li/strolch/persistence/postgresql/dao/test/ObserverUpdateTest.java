@@ -27,9 +27,9 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.runtime.StrolchConstants;
 import li.strolch.runtime.privilege.PrivilegeHandler;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.Date;
@@ -42,7 +42,7 @@ import static li.strolch.model.ModelGenerator.createResource;
 import static li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler.SCRIPT_PREFIX_ARCHIVE;
 import static li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler.SCRIPT_PREFIX_STROLCH;
 import static li.strolch.persistence.postgresql.dao.test.CachedDaoTest.*;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -55,7 +55,7 @@ public class ObserverUpdateTest {
 
 	protected static RuntimeMock runtimeMock;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() throws Exception {
 
 		dropSchema(ObserverUpdateTest.class.getSimpleName(), SCRIPT_PREFIX_ARCHIVE, DB_URL, DB_USERNAME, DB_PASSWORD);
@@ -75,7 +75,7 @@ public class ObserverUpdateTest {
 		assertEquals(DataType.xml, persistenceHandler.getDataType());
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (runtimeMock != null)
 			runtimeMock.destroyRuntime();

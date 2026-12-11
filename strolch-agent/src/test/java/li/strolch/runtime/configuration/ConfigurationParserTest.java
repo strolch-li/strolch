@@ -19,11 +19,11 @@ import li.strolch.RuntimeMock;
 import li.strolch.agent.api.StrolchAgent;
 import li.strolch.agent.api.StrolchBootstrapper;
 import li.strolch.utils.helper.FileHelper;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SuppressWarnings("nls")
 public class ConfigurationParserTest {
@@ -45,7 +45,7 @@ public class ConfigurationParserTest {
 	public void shouldParseConfigurationFileForDevEnv() {
 
 		StrolchConfiguration strolchConfiguration = parseConfiguration(ConfigurationParserTest.class, "dev");
-		assertNotNull("Should have created a configuration object", strolchConfiguration);
+		assertNotNull(strolchConfiguration, "Should have created a configuration object");
 
 		//	<Runtime>
 		//		<applicationName>StrolchRuntimeTest</applicationName>
@@ -54,7 +54,7 @@ public class ConfigurationParserTest {
 		//		</Properties>
 		//	</Runtime>
 		RuntimeConfiguration runtimeConfiguration = strolchConfiguration.getRuntimeConfiguration();
-		assertNotNull("Should have created a runtime configuration", runtimeConfiguration);
+		assertNotNull(runtimeConfiguration, "Should have created a runtime configuration");
 		assertEquals("StrolchRuntimeTest", runtimeConfiguration.getApplicationName());
 		assertEquals("dev", runtimeConfiguration.getEnvironment());
 		assertTrue(runtimeConfiguration.getBoolean("verbose", null));
@@ -68,7 +68,7 @@ public class ConfigurationParserTest {
 		//	</Component>
 		ComponentConfiguration serviceHandlerConfiguration = strolchConfiguration.getComponentConfiguration(
 				"ServiceHandler");
-		assertNotNull("Should have created a ServiceHandler Configuration", serviceHandlerConfiguration);
+		assertNotNull(serviceHandlerConfiguration, "Should have created a ServiceHandler Configuration");
 		assertEquals("ServiceHandler", serviceHandlerConfiguration.getName());
 		assertEquals("li.strolch.runtime.configuration.model.ServiceHandlerTest", serviceHandlerConfiguration.getApi());
 		assertEquals("li.strolch.runtime.configuration.model.ServiceHandlerTestImpl",
@@ -86,7 +86,7 @@ public class ConfigurationParserTest {
 		//	</Component>
 		ComponentConfiguration privilegeHandlerConfiguration = strolchConfiguration.getComponentConfiguration(
 				"PrivilegeHandler");
-		assertNotNull("Should have created a PrivilegeHandler Configuration", privilegeHandlerConfiguration);
+		assertNotNull(privilegeHandlerConfiguration, "Should have created a PrivilegeHandler Configuration");
 		assertEquals("PrivilegeHandler", privilegeHandlerConfiguration.getName());
 		assertEquals("li.strolch.runtime.privilege.DefaultStrolchPrivilegeHandler",
 				privilegeHandlerConfiguration.getApi());
@@ -107,7 +107,7 @@ public class ConfigurationParserTest {
 		//	</Component>
 		ComponentConfiguration persistenceHandlerConfiguration = strolchConfiguration.getComponentConfiguration(
 				"ResourceGeneratorHandler");
-		assertNotNull("Should have created a ResourceGeneratorHandler Configuration", persistenceHandlerConfiguration);
+		assertNotNull(persistenceHandlerConfiguration, "Should have created a ResourceGeneratorHandler Configuration");
 		assertEquals("ResourceGeneratorHandler", persistenceHandlerConfiguration.getName());
 		assertEquals("li.strolch.runtime.configuration.model.ResourceGeneratorHandlerTest",
 				persistenceHandlerConfiguration.getApi());
@@ -131,7 +131,7 @@ public class ConfigurationParserTest {
 		//		</Component>
 		ComponentConfiguration realmHandlerConfiguration = strolchConfiguration.getComponentConfiguration(
 				"RealmHandler");
-		assertNotNull("Should have created a RealmHandler Configuration", realmHandlerConfiguration);
+		assertNotNull(realmHandlerConfiguration, "Should have created a RealmHandler Configuration");
 		assertEquals("RealmHandler", realmHandlerConfiguration.getName());
 		assertEquals("li.strolch.agent.api.RealmHandler", realmHandlerConfiguration.getApi());
 		assertEquals("li.strolch.agent.impl.DefaultRealmHandler", realmHandlerConfiguration.getImpl());
@@ -150,8 +150,7 @@ public class ConfigurationParserTest {
 		//	</env>
 		ComponentConfiguration additionalServiceHandlerConfiguration = strolchConfiguration.getComponentConfiguration(
 				"AdditionalServiceHandler");
-		assertNotNull("Should have created a AdditionalServiceHandler Configuration",
-				additionalServiceHandlerConfiguration);
+		assertNotNull(additionalServiceHandlerConfiguration, "Should have created a AdditionalServiceHandler Configuration");
 		assertEquals("AdditionalServiceHandler", additionalServiceHandlerConfiguration.getName());
 		assertEquals("li.strolch.runtime.configuration.model.ServiceHandlerTest",
 				additionalServiceHandlerConfiguration.getApi());
@@ -165,10 +164,10 @@ public class ConfigurationParserTest {
 	public void shouldParseConfigurationFileForTestEnv() {
 
 		StrolchConfiguration strolchConfiguration = parseConfiguration(ConfigurationParserTest.class, "test");
-		assertNotNull("Should have created a configuration object", strolchConfiguration);
+		assertNotNull(strolchConfiguration, "Should have created a configuration object");
 
 		RuntimeConfiguration runtimeConfiguration = strolchConfiguration.getRuntimeConfiguration();
-		assertNotNull("Should have created a runtime configuration", runtimeConfiguration);
+		assertNotNull(runtimeConfiguration, "Should have created a runtime configuration");
 		assertEquals("StrolchRuntimeTest", runtimeConfiguration.getApplicationName());
 		assertEquals("test", runtimeConfiguration.getEnvironment());
 		assertTrue(runtimeConfiguration.getBoolean("verbose", null));
@@ -188,7 +187,7 @@ public class ConfigurationParserTest {
 		//		</Component>
 		ComponentConfiguration realmHandlerConfiguration = strolchConfiguration.getComponentConfiguration(
 				"RealmHandler");
-		assertNotNull("Should have created a RealmHandler Configuration", realmHandlerConfiguration);
+		assertNotNull(realmHandlerConfiguration, "Should have created a RealmHandler Configuration");
 		assertEquals("RealmHandler", realmHandlerConfiguration.getName());
 		assertEquals("li.strolch.agent.api.RealmHandler", realmHandlerConfiguration.getApi());
 		assertEquals("li.strolch.agent.impl.DefaultRealmHandler", realmHandlerConfiguration.getImpl());
@@ -207,7 +206,7 @@ public class ConfigurationParserTest {
 		// </Component>
 		ComponentConfiguration serviceHandlerConfiguration = strolchConfiguration.getComponentConfiguration(
 				"ServiceHandler");
-		assertNotNull("Should have created a ServiceHandler Configuration", serviceHandlerConfiguration);
+		assertNotNull(serviceHandlerConfiguration, "Should have created a ServiceHandler Configuration");
 		assertEquals("ServiceHandler", serviceHandlerConfiguration.getName());
 		assertEquals("li.strolch.runtime.configuration.model.ServiceHandlerTest", serviceHandlerConfiguration.getApi());
 		assertEquals("li.strolch.runtime.configuration.model.ServiceHandlerTestImpl2",

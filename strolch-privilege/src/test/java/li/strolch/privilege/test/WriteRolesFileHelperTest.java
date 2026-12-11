@@ -17,14 +17,14 @@
 package li.strolch.privilege.test;
 
 import li.strolch.privilege.helper.WriteRolesFileHelper;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import javax.xml.stream.XMLStreamException;
 import java.io.File;
 import java.io.IOException;
 
 import static li.strolch.privilege.test.XmlTest.SRC_TEST;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class WriteRolesFileHelperTest {
 

@@ -25,7 +25,7 @@ import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.bouncycastle.openpgp.api.OpenPGPCertificate;
 import org.bouncycastle.openpgp.api.OpenPGPKey;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.pgpainless.PGPainless;
 import org.pgpainless.decryption_verification.ConsumerOptions;
 import org.pgpainless.decryption_verification.DecryptionStream;
@@ -38,7 +38,7 @@ import java.io.FileInputStream;
 import java.util.Properties;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ResourceMonitorEncryptionTest {
 
@@ -90,11 +90,11 @@ public class ResourceMonitorEncryptionTest {
 		for (int i = 0; i < multipart.getCount(); i++) {
 			BodyPart part = multipart.getBodyPart(i);
 			if ("resource-monitor.json.asc".equals(part.getFileName())) {
-				assertNull("Duplicate resource monitor attachment", attachment);
+				assertNull(attachment, "Duplicate resource monitor attachment");
 				attachment = part;
 			}
 		}
-		assertNotNull("Missing resource monitor attachment", attachment);
+		assertNotNull(attachment, "Missing resource monitor attachment");
 		assertTrue(attachment.isMimeType("application/pgp-encrypted"));
 		ConsumerOptions options = ConsumerOptions.get(PGPainless.getInstance())
 				.addDecryptionKey(key, SecretKeyRingProtector.unlockAnyKeyWith(new Passphrase(SmtpMailerTest.SIGNING_KEY_PASSWORD)));

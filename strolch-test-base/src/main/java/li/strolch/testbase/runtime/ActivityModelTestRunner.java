@@ -28,7 +28,7 @@ import li.strolch.runtime.privilege.PrivilegeHandler;
 import java.util.*;
 
 import static li.strolch.model.ModelGenerator.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SuppressWarnings("nls")
 public class ActivityModelTestRunner {
@@ -89,19 +89,19 @@ public class ActivityModelTestRunner {
 				.getRealm(this.realmName)
 				.openTx(this.certificate, "test", false)) {
 			long size = tx.getActivityMap().querySize(tx);
-			assertEquals("Should have three objects", 3, size);
+			assertEquals(3, size, "Should have three objects");
 
 			size = tx.getActivityMap().querySize(tx, "QTestType1");
-			assertEquals("Should have only one object of type 'QTestType1'", 1, size);
+			assertEquals(1, size, "Should have only one object of type 'QTestType1'");
 
 			size = tx.getActivityMap().querySize(tx, "QTestType2");
-			assertEquals("Should have only one object of type 'QTestType1'", 1, size);
+			assertEquals(1, size, "Should have only one object of type 'QTestType1'");
 
 			size = tx.getActivityMap().querySize(tx, "QTestType3");
-			assertEquals("Should have only one object of type 'QTestType1'", 1, size);
+			assertEquals(1, size, "Should have only one object of type 'QTestType1'");
 
 			size = tx.getActivityMap().querySize(tx, "NonExistingType");
-			assertEquals("Should have zero objects of type 'NonExistingType'", 0, size);
+			assertEquals(0, size, "Should have zero objects of type 'NonExistingType'");
 
 			assertEquals(1L, tx.getActivityMap().querySize(tx, activity1));
 			assertEquals(1L, tx.getActivityMap().querySize(tx, activity2));
@@ -133,7 +133,7 @@ public class ActivityModelTestRunner {
 				.openTx(this.certificate, "test", false)) {
 			readActivity = tx.getActivityBy(TYPE, ID);
 		}
-		assertNotNull("Should read Activity with id " + ID, readActivity);
+		assertNotNull(readActivity, "Should read Activity with id " + ID);
 
 		// update
 		StringParameter sParam = readActivity.getParameter(BAG_ID, PARAM_STRING_ID);
@@ -153,9 +153,9 @@ public class ActivityModelTestRunner {
 				.openTx(this.certificate, "test", false)) {
 			updatedActivity = tx.getActivityBy(TYPE, ID);
 		}
-		assertNotNull("Should read Activity with id " + ID, updatedActivity);
+		assertNotNull(updatedActivity, "Should read Activity with id " + ID);
 		if (this.runtimeMock.getRealm(this.realmName).getMode() != DataStoreMode.CACHED)
-			assertNotSame("Objects can't be the same reference after re-reading!", readActivity, updatedActivity);
+			assertNotSame(readActivity, updatedActivity, "Objects can't be the same reference after re-reading!");
 		StringParameter updatedParam = readActivity.getParameter(BAG_ID, PARAM_STRING_ID);
 		assertEquals(newStringValue, updatedParam.getValue());
 
@@ -172,7 +172,7 @@ public class ActivityModelTestRunner {
 				.getRealm(this.realmName)
 				.openTx(this.certificate, "test", false)) {
 			Activity activity = tx.getActivityBy(TYPE, ID);
-			assertNull("Should not read Activity with id " + ID, activity);
+			assertNull(activity, "Should not read Activity with id " + ID);
 		}
 
 		// create with same ID, but different types

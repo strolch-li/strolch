@@ -31,7 +31,7 @@ import java.time.LocalDate;
 import java.util.*;
 
 import static li.strolch.model.ModelGenerator.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SuppressWarnings("nls")
 public class OrderModelTestRunner {
@@ -75,7 +75,7 @@ public class OrderModelTestRunner {
 		}
 		try (StrolchTransaction tx = this.runtimeMock.getRealm(this.realmName).openTx(this.certificate, "test", true)) {
 			long size = tx.getOrderMap().querySize(tx);
-			assertEquals("Should have 0 objects", 0, size);
+			assertEquals(0, size, "Should have 0 objects");
 		}
 
 		// create three orders
@@ -99,19 +99,19 @@ public class OrderModelTestRunner {
 		// query size
 		try (StrolchTransaction tx = this.runtimeMock.getRealm(this.realmName).openTx(this.certificate, "test", true)) {
 			long size = tx.getOrderMap().querySize(tx);
-			assertEquals("Should have three objects", 3, size);
+			assertEquals(3, size, "Should have three objects");
 
 			size = tx.getOrderMap().querySize(tx, "QTestType1");
-			assertEquals("Should have only one object of type 'QTestType1'", 1, size);
+			assertEquals(1, size, "Should have only one object of type 'QTestType1'");
 
 			size = tx.getOrderMap().querySize(tx, "QTestType2");
-			assertEquals("Should have only one object of type 'QTestType1'", 1, size);
+			assertEquals(1, size, "Should have only one object of type 'QTestType1'");
 
 			size = tx.getOrderMap().querySize(tx, "QTestType3");
-			assertEquals("Should have only one object of type 'QTestType1'", 1, size);
+			assertEquals(1, size, "Should have only one object of type 'QTestType1'");
 
 			size = tx.getOrderMap().querySize(tx, "NonExistingType");
-			assertEquals("Should have zero objects of type 'NonExistingType'", 0, size);
+			assertEquals(0, size, "Should have zero objects of type 'NonExistingType'");
 
 			assertEquals(1L, tx.getOrderMap().querySize(tx, order1));
 			assertEquals(1L, tx.getOrderMap().querySize(tx, order2));
@@ -138,49 +138,49 @@ public class OrderModelTestRunner {
 			long size;
 
 			size = dao.querySize(new DateRange().to(_2017, true));
-			assertEquals("Expect 0 Orders before 2017 inc", 0, size);
+			assertEquals(0, size, "Expect 0 Orders before 2017 inc");
 
 			size = dao.querySize(new DateRange().from(_2017, true).to(_2018, true));
-			assertEquals("Expect 0 Orders between _2017 inc and _2018 inc", 0, size);
+			assertEquals(0, size, "Expect 0 Orders between _2017 inc and _2018 inc");
 
 			size = dao.querySize(new DateRange().from(_2018, true).to(_20180301, false));
-			assertEquals("Expect 0 Orders between _2018 inc and _20180301 exc", 0, size);
+			assertEquals(0, size, "Expect 0 Orders between _2018 inc and _20180301 exc");
 
 			size = dao.querySize(new DateRange().from(_2018, true).to(_20180301, true));
-			assertEquals("Expect 1 Orders between 2018 inc and _20180301 inc", 1, size);
+			assertEquals(1, size, "Expect 1 Orders between 2018 inc and _20180301 inc");
 
 			size = dao.querySize(new DateRange().from(_20180301, false).to(_20190401, false));
-			assertEquals("Expect 0 Orders between _20180301 exc and _20190401 exc", 0, size);
+			assertEquals(0, size, "Expect 0 Orders between _20180301 exc and _20190401 exc");
 
 			size = dao.querySize(new DateRange().from(_2017, true));
-			assertEquals("Expect 3 Orders from _2017 inc", 3, size);
+			assertEquals(3, size, "Expect 3 Orders from _2017 inc");
 
 			size = dao.querySize(new DateRange().from(_2020, true));
-			assertEquals("Expect 0 Orders from _2020 inc", 0, size);
+			assertEquals(0, size, "Expect 0 Orders from _2020 inc");
 
 			size = dao.querySize(new DateRange().from(_20190501, true).to(_2020, true));
-			assertEquals("Expect 1 Orders from _20190501 inc to _2020 inc", 1, size);
+			assertEquals(1, size, "Expect 1 Orders from _20190501 inc to _2020 inc");
 
 			DateRange dateRange = new DateRange().from(_2017, true).to(_20190401, true);
 			String[] types = {"QTestType1", "QTestType2", "QTestType3"};
 
 			size = dao.querySize(dateRange, types);
-			assertEquals("Expect 2 Orders from _2017 inc to _20190401 inc by types", 2, size);
+			assertEquals(2, size, "Expect 2 Orders from _2017 inc to _20190401 inc by types");
 
 			List<Order> orders;
 
 			orders = dao.queryAll(dateRange);
-			assertEquals("Expect 2 Orders from _2017 inc to _20190401 inc", 2, orders.size());
+			assertEquals(2, orders.size(), "Expect 2 Orders from _2017 inc to _20190401 inc");
 
 			if (dao.supportsPaging()) {
 				orders = dao.queryAll(dateRange, 2, 1, true);
-				assertEquals("Expect 1 Orders from _2017 inc to _20190401 inc offset 1 limit 2", 1, orders.size());
-				assertEquals("Expect order myTestOrder2", "myTestOrder2", orders.get(0).getId());
+				assertEquals(1, orders.size(), "Expect 1 Orders from _2017 inc to _20190401 inc offset 1 limit 2");
+				assertEquals("myTestOrder2", orders.get(0).getId(), "Expect order myTestOrder2");
 
 				orders = dao.queryAll(new DateRange().from(_2017, true).to(_2020, true), 2, 1, true);
-				assertEquals("Expect 2 Orders from _2017 inc to _2020 inc offset 1 limit 2", 2, orders.size());
-				assertEquals("Expect order myTestOrder2", "myTestOrder2", orders.get(0).getId());
-				assertEquals("Expect order myTestOrder3", "myTestOrder3", orders.get(1).getId());
+				assertEquals(2, orders.size(), "Expect 2 Orders from _2017 inc to _2020 inc offset 1 limit 2");
+				assertEquals("myTestOrder2", orders.get(0).getId(), "Expect order myTestOrder2");
+				assertEquals("myTestOrder3", orders.get(1).getId(), "Expect order myTestOrder3");
 			}
 		}
 	}
@@ -203,7 +203,7 @@ public class OrderModelTestRunner {
 				.openTx(this.certificate, "test", false)) {
 			readOrder = tx.getOrderBy(TYPE, ID);
 		}
-		assertNotNull("Should read Order with id " + ID, readOrder);
+		assertNotNull(readOrder, "Should read Order with id " + ID);
 
 		// update
 		StringParameter sParam = readOrder.getParameter(BAG_ID, PARAM_STRING_ID);
@@ -221,9 +221,9 @@ public class OrderModelTestRunner {
 		try (StrolchTransaction tx = this.runtimeMock.getRealm(this.realmName).openTx(this.certificate, "test", true)) {
 			updatedOrder = tx.getOrderBy(TYPE, ID);
 		}
-		assertNotNull("Should read Order with id " + ID, updatedOrder);
+		assertNotNull(updatedOrder, "Should read Order with id " + ID);
 		if (this.runtimeMock.getRealm(this.realmName).getMode() != DataStoreMode.CACHED)
-			assertNotSame("Objects can't be the same reference after re-reading!", readOrder, updatedOrder);
+			assertNotSame(readOrder, updatedOrder, "Objects can't be the same reference after re-reading!");
 		StringParameter updatedParam = readOrder.getParameter(BAG_ID, PARAM_STRING_ID);
 		assertEquals(newStringValue, updatedParam.getValue());
 
@@ -238,7 +238,7 @@ public class OrderModelTestRunner {
 		// fail to re-read
 		try (StrolchTransaction tx = this.runtimeMock.getRealm(this.realmName).openTx(this.certificate, "test", true)) {
 			Order order = tx.getOrderBy(TYPE, ID);
-			assertNull("Should not read Order with id " + ID, order);
+			assertNull(order, "Should not read Order with id " + ID);
 		}
 
 		// create with same ID, but different types

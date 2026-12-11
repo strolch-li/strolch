@@ -32,9 +32,9 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.utils.collections.DateRange;
 import li.strolch.utils.iso8601.ISO8601;
 import li.strolch.utils.iso8601.ISO8601FormatFactory;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,7 +51,7 @@ import static li.strolch.agent.api.StrolchAgent.getUniqueId;
 import static li.strolch.model.ModelGenerator.*;
 import static li.strolch.search.ExpressionsSupport.*;
 import static li.strolch.search.PredicatesSupport.*;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class StrolchSearchTest {
 
@@ -64,7 +64,7 @@ public class StrolchSearchTest {
 	private static RuntimeMock runtimeMock;
 	private static Certificate cert;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		runtimeMock = new RuntimeMock(TARGET_PATH, SOURCE_PATH).mockRuntime();
 		runtimeMock.startContainer();
@@ -127,7 +127,7 @@ public class StrolchSearchTest {
 		}
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (cert != null)
 			runtimeMock.getPrivilegeHandler().invalidate(cert);

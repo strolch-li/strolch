@@ -19,9 +19,9 @@ import li.strolch.exception.StrolchException;
 import li.strolch.model.ModelGenerator;
 import li.strolch.model.State;
 import li.strolch.model.xml.StrolchElementToDomVisitor;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
@@ -38,7 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static li.strolch.utils.helper.XmlHelper.getDocumentBuilder;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ActivityTest {
 
@@ -48,7 +48,7 @@ public class ActivityTest {
 	/**
 	 * initialize the resources with states and the activity with 2 actions.
 	 */
-	@Before
+	@BeforeEach
 	public void init() {
 
 		// create activity element
@@ -101,14 +101,15 @@ public class ActivityTest {
 		assertEquals(State.PLANNING, this.activity.getState());
 	}
 
-	@Test(expected = StrolchException.class)
+	@Test
 	public void testIdNull() {
-		this.activity.addElement(new Action(null, null, null));
+		assertThrows(StrolchException.class, () -> this.activity.addElement(new Action(null, null, null)));
 	}
 
-	@Test(expected = StrolchException.class)
+	@Test
 	public void testIdAlreadyExists() {
-		this.activity.addElement(new Action("action_1", "Action 1", "Use"));
+		assertThrows(StrolchException.class,
+				() -> this.activity.addElement(new Action("action_1", "Action 1", "Use")));
 	}
 
 	@Test
@@ -322,17 +323,17 @@ public class ActivityTest {
 
 	@Test
 	public void parentTests() {
-		Assert.assertNull(this.activity.getParent());
+		Assertions.assertNull(this.activity.getParent());
 		assertEquals(this.activity, this.activity.getRootElement());
-		Assert.assertTrue(this.activity.isRootElement());
+		Assertions.assertTrue(this.activity.isRootElement());
 
 		assertEquals(this.activity, this.childActivity.getParent());
 		assertEquals(this.activity, this.childActivity.getRootElement());
-		Assert.assertFalse(this.childActivity.isRootElement());
+		Assertions.assertFalse(this.childActivity.isRootElement());
 
 		assertEquals(this.childActivity, this.action_2.getParent());
 		assertEquals(this.activity, this.action_2.getRootElement());
-		Assert.assertFalse(this.action_2.isRootElement());
+		Assertions.assertFalse(this.action_2.isRootElement());
 	}
 
 	/**

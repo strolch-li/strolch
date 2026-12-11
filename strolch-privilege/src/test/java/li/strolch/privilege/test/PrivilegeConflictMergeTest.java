@@ -16,33 +16,33 @@
 package li.strolch.privilege.test;
 
 import li.strolch.privilege.model.Privilege;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
  */
 public class PrivilegeConflictMergeTest extends AbstractPrivilegeTest {
 
-	@BeforeClass
+	@BeforeAll
 	public static void init() {
 		removeConfigs(PrivilegeConflictMergeTest.class.getSimpleName());
 		prepareConfigs(PrivilegeConflictMergeTest.class.getSimpleName(), "PrivilegeConfigMerge.xml",
 				"PrivilegeUsersMerge.xml", "PrivilegeGroupsMerge.xml", "PrivilegeRolesMerge.xml");
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void destroy() {
 		removeConfigs(PrivilegeConflictMergeTest.class.getSimpleName());
 	}
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		initialize(PrivilegeConflictMergeTest.class.getSimpleName(), "PrivilegeConfigMerge.xml");
 	}

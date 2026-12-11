@@ -20,10 +20,10 @@ import li.strolch.model.Resource;
 import li.strolch.persistence.api.AddResourceCommand;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.service.api.Command;
-import org.junit.Before;
+import org.junit.jupiter.api.BeforeEach;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -32,7 +32,7 @@ public class AddResourceCommandTest extends AbstractRealmCommandTest {
 
 	private Resource resource;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.resource = ModelGenerator.createResource("firstRes", "First Resource", "AdditionalResources");
 	}

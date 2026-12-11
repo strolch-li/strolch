@@ -19,13 +19,13 @@ package li.strolch.soql.core;
 import li.strolch.soql.core.expresssion.ComparisonExpression;
 import li.strolch.soql.core.expresssion.ParameterReference;
 import li.strolch.soql.core.expresssion.ValueDeclaration;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author msmock

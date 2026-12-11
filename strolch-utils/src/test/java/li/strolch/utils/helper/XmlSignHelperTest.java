@@ -16,8 +16,8 @@
 
 package li.strolch.utils.helper;
 
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -32,13 +32,13 @@ import java.util.Calendar;
 import java.util.TimeZone;
 
 import static li.strolch.utils.helper.XmlHelper.getDocumentBuilderFactory;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class XmlSignHelperTest {
 
 	private static XmlDomSigner helper;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		helper = new XmlDomSigner(new File("src/test/resources/test.jks"), "client", "server",
 				"changeit".toCharArray());
@@ -67,7 +67,7 @@ public class XmlSignHelperTest {
 
 	private void assertSignatureElemExists(Document document) {
 		NodeList nl = document.getElementsByTagNameNS(XMLSignature.XMLNS, "Signature");
-		assertEquals("Expected exactly one Signature element!", 1, nl.getLength());
+		assertEquals(1, nl.getLength(), "Expected exactly one Signature element!");
 	}
 
 	@Test

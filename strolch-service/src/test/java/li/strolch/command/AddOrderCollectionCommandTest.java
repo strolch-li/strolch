@@ -19,13 +19,13 @@ import li.strolch.model.ModelGenerator;
 import li.strolch.model.Order;
 import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.service.api.Command;
-import org.junit.Before;
+import org.junit.jupiter.api.BeforeEach;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -34,7 +34,7 @@ public class AddOrderCollectionCommandTest extends AbstractRealmCommandTest {
 
 	private List<Order> orders;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.orders = new ArrayList<>();
 		this.orders.add(ModelGenerator.createOrder("firstOrder", "First Order", "AdditionalOrders"));

@@ -22,16 +22,16 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.service.api.Command;
 import li.strolch.service.api.ServiceHandler;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
 import static li.strolch.service.test.AbstractRealmServiceTest.*;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>
@@ -45,7 +45,7 @@ public abstract class AbstractRealmCommandTest {
 		return "test";
 	}
 
-	@Before
+	@BeforeEach
 	public void beforeSuper() throws Exception {
 		dropSchema(getClass().getSimpleName(), "jdbc:postgresql://localhost/cacheduserdb", "cacheduser", "test");
 
@@ -62,7 +62,7 @@ public abstract class AbstractRealmCommandTest {
 		importFromXml(REALM_ECLIPSE_STORE, this.certificate, getServiceHandler());
 	}
 
-	@After
+	@AfterEach
 	public void afterSuper() {
 		if (this.runtimeMock != null)
 			this.runtimeMock.destroyRuntime();

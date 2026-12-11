@@ -26,9 +26,9 @@ import li.strolch.persistence.api.StrolchTransaction;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.runtime.StrolchConstants;
 import li.strolch.testbase.runtime.RuntimeMock;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -36,7 +36,7 @@ import java.util.List;
 
 import static li.strolch.model.ModelGenerator.createOrder;
 import static li.strolch.model.ModelGenerator.createResource;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class CachedRealmLoaderTest {
 
@@ -45,7 +45,7 @@ public class CachedRealmLoaderTest {
 
 	private RuntimeMock runtimeMock;
 
-	@Before
+	@BeforeEach
 	public void setUp() {
 		File rootPath = new File(RUNTIME_PATH);
 		File configSrc = new File(CONFIG_SRC);
@@ -54,7 +54,7 @@ public class CachedRealmLoaderTest {
 		this.runtimeMock.startContainer();
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() {
 		if (this.runtimeMock != null)
 			this.runtimeMock.destroyRuntime();

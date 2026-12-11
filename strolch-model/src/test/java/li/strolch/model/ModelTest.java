@@ -27,7 +27,7 @@ import li.strolch.model.timevalue.impl.IntegerValue;
 import li.strolch.model.timevalue.impl.ValueChange;
 import li.strolch.model.visitor.StrolchElementDeepEqualsVisitor;
 import li.strolch.utils.time.PeriodDuration;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +42,7 @@ import static java.util.Collections.singletonList;
 import static li.strolch.model.ModelGenerator.*;
 import static li.strolch.model.StrolchModelConstants.BAG_PARAMETERS;
 import static li.strolch.model.Tags.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SuppressWarnings("nls")
 public class ModelTest {
@@ -188,7 +188,7 @@ public class ModelTest {
 		Activity dstActivity = createActivity("@act01", "Test Activity", "MyType", TimeOrdering.SERIES);
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcActivity);
 		List<Locator> mismatches = dstActivity.accept(visitor);
-		assertTrue("Same Activity should be deep equal!", mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "Same Activity should be deep equal!");
 	}
 
 	@Test
@@ -197,7 +197,7 @@ public class ModelTest {
 		Activity dstActivity = srcActivity.getClone();
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcActivity);
 		List<Locator> mismatches = dstActivity.accept(visitor);
-		assertTrue("Cloned Activity should be deep equal: " + mismatches, mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "Cloned Activity should be deep equal: " + mismatches);
 	}
 
 	@Test
@@ -213,8 +213,8 @@ public class ModelTest {
 		fParam.setName("Ohla");
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcActivity);
 		List<Locator> mismatches = dstActivity.accept(visitor);
-		assertFalse("Activity should not be same if something has been changed", mismatches.isEmpty());
-		assertEquals("Multiple changes should be registered", 6, mismatches.size());
+		assertFalse(mismatches.isEmpty(), "Activity should not be same if something has been changed");
+		assertEquals(6, mismatches.size(), "Multiple changes should be registered");
 	}
 
 	@Test
@@ -243,8 +243,8 @@ public class ModelTest {
 
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcActivity);
 		List<Locator> mismatches = dstActivity.accept(visitor);
-		assertFalse("Activity should not be same if something has been changed", mismatches.isEmpty());
-		assertEquals("Multiple changes should be registered", 9, mismatches.size());
+		assertFalse(mismatches.isEmpty(), "Activity should not be same if something has been changed");
+		assertEquals(9, mismatches.size(), "Multiple changes should be registered");
 	}
 
 	@Test
@@ -253,7 +253,7 @@ public class ModelTest {
 		Resource dstRes = createResource("@res01", "Test resource", "MyType");
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcRes);
 		List<Locator> mismatches = dstRes.accept(visitor);
-		assertTrue("Same Resource should be deep equal!", mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "Same Resource should be deep equal!");
 	}
 
 	@Test
@@ -262,7 +262,7 @@ public class ModelTest {
 		Resource dstRes = srcRes.getClone();
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcRes);
 		List<Locator> mismatches = dstRes.accept(visitor);
-		assertTrue("Cloned Resource should be deep equal!", mismatches.isEmpty());
+		assertTrue(mismatches.isEmpty(), "Cloned Resource should be deep equal!");
 	}
 
 	@Test
@@ -278,16 +278,12 @@ public class ModelTest {
 		floatState.setStateFromStringAt(STATE_TIME_30, "3453451.0");
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcRes);
 		List<Locator> mismatches = dstRes.accept(visitor);
-		assertFalse("Resource should not be same if param is changed!", mismatches.isEmpty());
-		assertEquals("Multiple changes should be registered", 4, mismatches.size());
-		assertTrue("Should contain locator",
-				mismatches.contains(Locator.valueOf("Resource/MyType/@res01/Bag/@bag01/Name")));
-		assertTrue("Should contain locator",
-				mismatches.contains(Locator.valueOf("Resource/MyType/@res01/Bag/@bag01/@param2/Name")));
-		assertTrue("Should contain locator",
-				mismatches.contains(Locator.valueOf("Resource/MyType/@res01/Bag/@bag01/@param2/Value")));
-		assertTrue("Should contain locator",
-				mismatches.contains(Locator.valueOf("Resource/MyType/@res01/State/@state1/Values")));
+		assertFalse(mismatches.isEmpty(), "Resource should not be same if param is changed!");
+		assertEquals(4, mismatches.size(), "Multiple changes should be registered");
+		assertTrue(mismatches.contains(Locator.valueOf("Resource/MyType/@res01/Bag/@bag01/Name")), "Should contain locator");
+		assertTrue(mismatches.contains(Locator.valueOf("Resource/MyType/@res01/Bag/@bag01/@param2/Name")), "Should contain locator");
+		assertTrue(mismatches.contains(Locator.valueOf("Resource/MyType/@res01/Bag/@bag01/@param2/Value")), "Should contain locator");
+		assertTrue(mismatches.contains(Locator.valueOf("Resource/MyType/@res01/State/@state1/Values")), "Should contain locator");
 	}
 
 	@Test
@@ -299,8 +295,8 @@ public class ModelTest {
 		timedState.setName("Ohla");
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcRes);
 		List<Locator> mismatches = dstRes.accept(visitor);
-		assertFalse("Resource should not be same if param is changed!", visitor.isEqual());
-		assertEquals("Multiple change should be registered!", 2, mismatches.size());
+		assertFalse(visitor.isEqual(), "Resource should not be same if param is changed!");
+		assertEquals(2, mismatches.size(), "Multiple change should be registered!");
 	}
 
 	@Test
@@ -310,7 +306,7 @@ public class ModelTest {
 		Order dstOrder = createOrder("@ord01", "Test Order", "MyType", date, State.CREATED);
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcOrder);
 		List<Locator> mismatches = dstOrder.accept(visitor);
-		assertTrue("Same Order should be deep equal: " + mismatches, visitor.isEqual());
+		assertTrue(visitor.isEqual(), "Same Order should be deep equal: " + mismatches);
 	}
 
 	@Test
@@ -320,7 +316,7 @@ public class ModelTest {
 		Order dstOrder = srcOrder.getClone();
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcOrder);
 		List<Locator> mismatches = dstOrder.accept(visitor);
-		assertTrue("Cloned Order should be deep equal: " + mismatches, visitor.isEqual());
+		assertTrue(visitor.isEqual(), "Cloned Order should be deep equal: " + mismatches);
 	}
 
 	@Test
@@ -337,8 +333,8 @@ public class ModelTest {
 		fParam.setName("Ohla");
 		StrolchElementDeepEqualsVisitor visitor = new StrolchElementDeepEqualsVisitor(srcOrder);
 		List<Locator> mismatches = dstOrder.accept(visitor);
-		assertFalse("Order should not be same if something has been changed", visitor.isEqual());
-		assertEquals("Multiple changes should be registered", 5, mismatches.size());
+		assertFalse(visitor.isEqual(), "Order should not be same if something has been changed");
+		assertEquals(5, mismatches.size(), "Multiple changes should be registered");
 	}
 
 	public static void validateBag(ParameterBag bag) {
@@ -402,31 +398,31 @@ public class ModelTest {
 	public static void validateParams(ParameterBag bag) {
 
 		BooleanParameter boolParam = bag.getParameter(PARAM_BOOLEAN_ID);
-		assertNotNull("Boolean Param missing with id " + PARAM_BOOLEAN_ID, boolParam);
+		assertNotNull(boolParam, "Boolean Param missing with id " + PARAM_BOOLEAN_ID);
 		assertEquals(true, boolParam.getValue());
 
 		FloatParameter floatParam = bag.getParameter(PARAM_FLOAT_ID);
-		assertNotNull("Float Param missing with id " + PARAM_FLOAT_ID, floatParam);
+		assertNotNull(floatParam, "Float Param missing with id " + PARAM_FLOAT_ID);
 		assertEquals(44.3, floatParam.getValue(), 0.0001);
 
 		IntegerParameter integerParam = bag.getParameter(PARAM_INTEGER_ID);
-		assertNotNull("Integer Param missing with id " + PARAM_INTEGER_ID, integerParam);
+		assertNotNull(integerParam, "Integer Param missing with id " + PARAM_INTEGER_ID);
 		assertEquals(77, integerParam.getValue().intValue());
 
 		LongParameter longParam = bag.getParameter(PARAM_LONG_ID);
-		assertNotNull("Long Param missing with id " + PARAM_LONG_ID, longParam);
+		assertNotNull(longParam, "Long Param missing with id " + PARAM_LONG_ID);
 		assertEquals(4453234566L, longParam.getValue().longValue());
 
 		StringParameter stringParam = bag.getParameter(PARAM_STRING_ID);
-		assertNotNull("String Param missing with id " + PARAM_STRING_ID, stringParam);
+		assertNotNull(stringParam, "String Param missing with id " + PARAM_STRING_ID);
 		assertEquals("Strolch", stringParam.getValue());
 
 		DateParameter dateParam = bag.getParameter(PARAM_DATE_ID);
-		assertNotNull("Date Param missing with id " + PARAM_DATE_ID, dateParam);
+		assertNotNull(dateParam, "Date Param missing with id " + PARAM_DATE_ID);
 		assertEquals(1354295525628L, dateParam.getValue().getTime());
 
 		StringListParameter stringListP = bag.getParameter(PARAM_LIST_STRING_ID);
-		assertNotNull("StringList Param missing with id " + PARAM_LIST_STRING_ID, stringListP);
+		assertNotNull(stringListP, "StringList Param missing with id " + PARAM_LIST_STRING_ID);
 		ArrayList<String> stringList = new ArrayList<>();
 		stringList.add("Hello");
 		stringList.add("World");
@@ -442,7 +438,7 @@ public class ModelTest {
 		assertEquals("a", stringListP.getValueAsString());
 
 		IntegerListParameter intListP = bag.getParameter(PARAM_LIST_INTEGER_ID);
-		assertNotNull("IntegerList Param missing with id " + PARAM_LIST_INTEGER_ID, intListP);
+		assertNotNull(intListP, "IntegerList Param missing with id " + PARAM_LIST_INTEGER_ID);
 		ArrayList<Integer> intList = new ArrayList<>();
 		intList.add(5);
 		intList.add(10);
@@ -459,7 +455,7 @@ public class ModelTest {
 		assertEquals("55", intListP.getValueAsString());
 
 		FloatListParameter floatListP = bag.getParameter(PARAM_LIST_FLOAT_ID);
-		assertNotNull("FloatList Param missing with id " + PARAM_LIST_FLOAT_ID, floatListP);
+		assertNotNull(floatListP, "FloatList Param missing with id " + PARAM_LIST_FLOAT_ID);
 		ArrayList<Double> floatList = new ArrayList<>();
 		floatList.add(6.0);
 		floatList.add(11.0);
@@ -476,7 +472,7 @@ public class ModelTest {
 		assertEquals("55.5", floatListP.getValueAsString());
 
 		LongListParameter longListP = bag.getParameter(PARAM_LIST_LONG_ID);
-		assertNotNull("LongList Param missing with id " + PARAM_LIST_LONG_ID, longListP);
+		assertNotNull(longListP, "LongList Param missing with id " + PARAM_LIST_LONG_ID);
 		ArrayList<Long> longList = new ArrayList<>();
 		longList.add(7L);
 		longList.add(12L);
@@ -495,21 +491,21 @@ public class ModelTest {
 
 	private void validateStates(Resource resource) {
 		BooleanTimedState booleanState = resource.getTimedState(STATE_BOOLEAN_ID);
-		assertNotNull("Boolean State missing with id " + STATE_BOOLEAN_ID, booleanState);
+		assertNotNull(booleanState, "Boolean State missing with id " + STATE_BOOLEAN_ID);
 		assertEquals(STATE_BOOLEAN_TIME_0, booleanState.getStateAt(STATE_TIME_0).getValue().getValue());
 		assertEquals(STATE_BOOLEAN_TIME_10, booleanState.getStateAt(STATE_TIME_10).getValue().getValue());
 		assertEquals(STATE_BOOLEAN_TIME_20, booleanState.getStateAt(STATE_TIME_20).getValue().getValue());
 		assertEquals(STATE_BOOLEAN_TIME_30, booleanState.getStateAt(STATE_TIME_30).getValue().getValue());
 
 		FloatTimedState floatState = resource.getTimedState(STATE_FLOAT_ID);
-		assertNotNull("Float State missing with id " + STATE_FLOAT_ID, floatState);
+		assertNotNull(floatState, "Float State missing with id " + STATE_FLOAT_ID);
 		assertEquals(STATE_FLOAT_TIME_0, floatState.getStateAt(STATE_TIME_0).getValue().getValue(), 0.0);
 		assertEquals(STATE_FLOAT_TIME_10, floatState.getStateAt(STATE_TIME_10).getValue().getValue(), 0.0);
 		assertEquals(STATE_FLOAT_TIME_20, floatState.getStateAt(STATE_TIME_20).getValue().getValue(), 0.0);
 		assertEquals(STATE_FLOAT_TIME_30, floatState.getStateAt(STATE_TIME_30).getValue().getValue(), 0.0);
 
 		FloatListTimedState floatListState = resource.getTimedState(STATE_FLOAT_LIST_ID);
-		assertNotNull("Float List State missing with id " + STATE_FLOAT_ID, floatListState);
+		assertNotNull(floatListState, "Float List State missing with id " + STATE_FLOAT_ID);
 		assertEquals(singletonList(STATE_FLOAT_TIME_0), floatListState.getStateAt(STATE_TIME_0).getValue().getValue());
 		assertEquals(singletonList(STATE_FLOAT_TIME_0), floatListState.getStateAt(STATE_TIME_10).getValue().getValue());
 		assertEquals(singletonList(STATE_FLOAT_TIME_0), floatListState.getStateAt(STATE_TIME_20).getValue().getValue());
@@ -517,7 +513,7 @@ public class ModelTest {
 				floatListState.getStateAt(STATE_TIME_30).getValue().getValue());
 
 		IntegerListTimedState intListState = resource.getTimedState(STATE_INTEGER_LIST_ID);
-		assertNotNull("Integer List State missing with id " + STATE_INTEGER_ID, intListState);
+		assertNotNull(intListState, "Integer List State missing with id " + STATE_INTEGER_ID);
 		assertEquals(singletonList(STATE_INTEGER_TIME_0), intListState.getStateAt(STATE_TIME_0).getValue().getValue());
 		assertEquals(singletonList(STATE_INTEGER_TIME_0), intListState.getStateAt(STATE_TIME_10).getValue().getValue());
 		assertEquals(singletonList(STATE_INTEGER_TIME_0), intListState.getStateAt(STATE_TIME_20).getValue().getValue());
@@ -525,14 +521,14 @@ public class ModelTest {
 				intListState.getStateAt(STATE_TIME_30).getValue().getValue());
 
 		IntegerTimedState integerState = resource.getTimedState(STATE_INTEGER_ID);
-		assertNotNull("Integer State missing with id " + STATE_INTEGER_ID, integerState);
+		assertNotNull(integerState, "Integer State missing with id " + STATE_INTEGER_ID);
 		assertEquals(STATE_INTEGER_TIME_0, integerState.getStateAt(STATE_TIME_0).getValue().getValue(), 0.0);
 		assertEquals(STATE_INTEGER_TIME_10, integerState.getStateAt(STATE_TIME_10).getValue().getValue(), 0.0);
 		assertEquals(STATE_INTEGER_TIME_20, integerState.getStateAt(STATE_TIME_20).getValue().getValue(), 0.0);
 		assertEquals(STATE_INTEGER_TIME_30, integerState.getStateAt(STATE_TIME_30).getValue().getValue(), 0.0);
 
 		StringSetTimedState stringState = resource.getTimedState(STATE_STRING_ID);
-		assertNotNull("String State missing with id " + STATE_STRING_ID, stringState);
+		assertNotNull(stringState, "String State missing with id " + STATE_STRING_ID);
 		assertEquals(STATE_STRING_TIME_0, stringState.getStateAt(STATE_TIME_0).getValue().getValueAsString());
 		assertEquals(STATE_STRING_TIME_10, stringState.getStateAt(STATE_TIME_10).getValue().getValueAsString());
 		assertEquals(STATE_STRING_TIME_20, stringState.getStateAt(STATE_TIME_20).getValue().getValueAsString());

@@ -21,8 +21,8 @@ import li.strolch.model.ParameterBag;
 import li.strolch.model.Resource;
 import li.strolch.model.StrolchValueType;
 import li.strolch.utils.time.PeriodDuration;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
@@ -32,13 +32,13 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static li.strolch.model.ModelGenerator.*;
 import static li.strolch.model.StrolchModelConstants.INTERPRETATION_ENUMERATION;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ParameterTest {
 
 	private Resource resource;
 
-	@Before
+	@BeforeEach
 	public void before() {
 		this.resource = ModelGenerator.createResource("test", "Test", "Test");
 	}

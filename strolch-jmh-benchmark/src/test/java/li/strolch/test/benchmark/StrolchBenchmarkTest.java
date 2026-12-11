@@ -16,8 +16,8 @@
 
 package li.strolch.test.benchmark;
 
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 import org.openjdk.jmh.profile.*;
 import org.openjdk.jmh.results.format.ResultFormatType;
 import org.openjdk.jmh.runner.Runner;
@@ -43,35 +43,35 @@ public class StrolchBenchmarkTest {
 		new Runner(opt).run();
 	}
 
-	@Ignore("Used for testing in IDE")
+	@Disabled("Used for testing in IDE")
 	@Test
 	public void runTransientBenchmarks() throws Exception {
 		Options opt = getOptionsBuilder().include(PerformanceTransientTest.class.getSimpleName()).build();
 		new Runner(opt).run();
 	}
 
-	@Ignore("Used for testing in IDE")
+	@Disabled("Used for testing in IDE")
 	@Test
 	public void runXmlBenchmarks() throws Exception {
 		Options opt = getOptionsBuilder().include(PerformanceXmlTest.class.getSimpleName()).build();
 		new Runner(opt).run();
 	}
 
-	@Ignore("Used for testing in IDE")
+	@Disabled("Used for testing in IDE")
 	@Test
 	public void runPostgreSQLXmlBenchmarks() throws Exception {
 		Options opt = getOptionsBuilder().include(PerformancePostgreSqlTest.class.getSimpleName()).build();
 		new Runner(opt).run();
 	}
 
-	@Ignore("Used for testing in IDE")
+	@Disabled("Used for testing in IDE")
 	@Test
 	public void runPostgreSQLJsonBenchmarks() throws Exception {
 		Options opt = getOptionsBuilder().include(PerformancePostgreSqlJsonTest.class.getSimpleName()).build();
 		new Runner(opt).run();
 	}
 
-	@Ignore("Used for testing in IDE")
+	@Disabled("Used for testing in IDE")
 	@Test
 	public void runPostgreSQLXmlVersioningBenchmarks() throws Exception {
 		Options opt = getOptionsBuilder().include(PerformancePostgreVersioningSqlTest.class.getSimpleName()).build();

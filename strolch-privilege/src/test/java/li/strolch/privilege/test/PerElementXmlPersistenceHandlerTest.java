@@ -23,10 +23,10 @@ import li.strolch.privilege.xml.CertificateStubsSaxReader.CertificateStub;
 import li.strolch.privilege.xml.CertificateStubsSaxWriter;
 import li.strolch.utils.helper.FileHelper;
 import li.strolch.utils.iso8601.ISO8601;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.InputStream;
@@ -39,14 +39,14 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static li.strolch.privilege.helper.XmlConstants.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	private static final String TARGET_DST = PerElementXmlPersistenceHandlerTest.class.getSimpleName();
 	private static final String BASE_PATH = "target/" + TARGET_DST;
 
-	@BeforeClass
+	@BeforeAll
 	public static void init() {
 		removeConfigs(TARGET_DST);
 		prepareConfigs(TARGET_DST, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
@@ -63,12 +63,12 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		}
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void destroy() {
 		removeConfigs(TARGET_DST);
 	}
 
-	@Before
+	@BeforeEach
 	public void setup() {
 		initialize(TARGET_DST, "PrivilegeConfigPerElement.xml");
 	}
@@ -78,8 +78,8 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		File modelDir = new File(BASE_PATH, "model");
 		File stateDir = new File(BASE_PATH, "state");
 
-		assertTrue("model directory should exist", modelDir.exists());
-		assertTrue("state directory should exist", stateDir.exists());
+		assertTrue(modelDir.exists(), "model directory should exist");
+		assertTrue(stateDir.exists(), "state directory should exist");
 
 		File usersModelDir = new File(modelDir, "users");
 		File rolesModelDir = new File(modelDir, "roles");
@@ -89,12 +89,12 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		File usersStateDir = new File(stateDir, "users");
 		File tokensStateDir = new File(stateDir, "tokens");
 
-		assertTrue("model/users should exist", usersModelDir.exists());
-		assertTrue("model/roles should exist", rolesModelDir.exists());
-		assertTrue("model/groups should exist", groupsModelDir.exists());
-		assertTrue("model/tokens should exist", tokensModelDir.exists());
-		assertTrue("state/users should exist", usersStateDir.exists());
-		assertTrue("state/tokens should exist", tokensStateDir.exists());
+		assertTrue(usersModelDir.exists(), "model/users should exist");
+		assertTrue(rolesModelDir.exists(), "model/roles should exist");
+		assertTrue(groupsModelDir.exists(), "model/groups should exist");
+		assertTrue(tokensModelDir.exists(), "model/tokens should exist");
+		assertTrue(usersStateDir.exists(), "state/users should exist");
+		assertTrue(tokensStateDir.exists(), "state/tokens should exist");
 
 		// Verify model files exist
 		assertTrue(new File(usersModelDir, "1.xml").exists());
@@ -150,9 +150,8 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		// Verify XML was NOT changed
 		byte[] xmlBytesAfter = Files.readAllBytes(adminXml.toPath());
 		long xmlModifiedAfter = adminXml.lastModified();
-		assertEquals("XML content must remain untouched when only history changes", new String(xmlBytesBefore),
-				new String(xmlBytesAfter));
-		assertEquals("XML last modified must remain untouched", xmlModifiedBefore, xmlModifiedAfter);
+		assertEquals(new String(xmlBytesBefore), new String(xmlBytesAfter), "XML content must remain untouched when only history changes");
+		assertEquals(xmlModifiedBefore, xmlModifiedAfter, "XML last modified must remain untouched");
 
 		// Verify state file was updated
 		assertTrue(adminState.exists());
@@ -198,9 +197,8 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		// Verify XML was NOT changed
 		byte[] xmlBytesAfter = Files.readAllBytes(adminXml.toPath());
 		long xmlModifiedAfter = adminXml.lastModified();
-		assertEquals("XML content must remain untouched during updateUserState", new String(xmlBytesBefore),
-				new String(xmlBytesAfter));
-		assertEquals("XML last modified must remain untouched", xmlModifiedBefore, xmlModifiedAfter);
+		assertEquals(new String(xmlBytesBefore), new String(xmlBytesAfter), "XML content must remain untouched during updateUserState");
+		assertEquals(xmlModifiedBefore, xmlModifiedAfter, "XML last modified must remain untouched");
 
 		// Verify state file was updated
 		assertTrue(adminState.exists());
@@ -248,9 +246,8 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		// Verify XML was NOT modified
 		byte[] xmlBytesAfter = Files.readAllBytes(tokenXml.toPath());
 		long xmlModifiedAfter = tokenXml.lastModified();
-		assertEquals("Token XML content must remain untouched when lastUsed changes", new String(xmlBytesBefore),
-				new String(xmlBytesAfter));
-		assertEquals("Token XML last modified must remain untouched", xmlModifiedBefore, xmlModifiedAfter);
+		assertEquals(new String(xmlBytesBefore), new String(xmlBytesAfter), "Token XML content must remain untouched when lastUsed changes");
+		assertEquals(xmlModifiedBefore, xmlModifiedAfter, "Token XML last modified must remain untouched");
 
 		// Verify state file was created and contains lastUsed
 		assertTrue(tokenState.exists());
@@ -547,7 +544,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 		String safeFilename = FileHelper.toSafeFilename(specialUserId);
 		File userXml = new File(BASE_PATH + "/model/users", safeFilename + ".xml");
-		assertTrue("File with sanitized filename should exist: " + userXml.getName(), userXml.exists());
+		assertTrue(userXml.exists(), "File with sanitized filename should exist: " + userXml.getName());
 
 		User fetched = handler.getUserById(specialUserId);
 		assertEquals(user, fetched);
@@ -585,7 +582,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 		// Reload should detect that non_existent_user_999 does not exist and remove orphan token from in-memory map
 		handler.reload();
-		assertNull("Orphan token should be removed upon reload", handler.getAccessToken(orphanTokenId));
+		assertNull(handler.getAccessToken(orphanTokenId), "Orphan token should be removed upon reload");
 
 		// Clean up file
 		handler.removeAccessToken(orphanTokenId);
@@ -659,13 +656,13 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 	@Test
 	public void shouldPersistAndReloadSessionsPerElement() throws Exception {
 		File sessionsStateDir = new File(BASE_PATH, "state/sessions");
-		assertTrue("State sessions dir should exist", sessionsStateDir.exists());
+		assertTrue(sessionsStateDir.exists(), "State sessions dir should exist");
 
 		// Login and assert session properties file is created
 		login("admin", "admin".toCharArray());
 		Certificate cert = ctx.getCertificate();
 		File sessionFile = new File(sessionsStateDir, cert.getSessionId() + ".properties");
-		assertTrue("Session file should be created: " + sessionFile.getAbsolutePath(), sessionFile.exists());
+		assertTrue(sessionFile.exists(), "Session file should be created: " + sessionFile.getAbsolutePath());
 
 		// Read properties to verify content
 		Properties props = new Properties();
@@ -691,12 +688,12 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		// Re-initialize and verify session restored
 		initialize(TARGET_DST, "PrivilegeConfigPerElement.xml");
 		PrivilegeContext restoredCtx = this.privilegeHandler.validate(cert);
-		assertNotNull("Restored session must be valid", restoredCtx);
+		assertNotNull(restoredCtx, "Restored session must be valid");
 		assertEquals("admin", restoredCtx.getUsername());
 
 		// Invalidate and verify file deletion
 		this.privilegeHandler.invalidate(cert);
-		assertFalse("Session file should be deleted on invalidation", sessionFile.exists());
+		assertFalse(sessionFile.exists(), "Session file should be deleted on invalidation");
 	}
 
 	@Test
@@ -724,8 +721,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 		// Verify sessions migrated to individual state files
 		File migratedSessionFile = new File(testBasePath, "state/sessions/migrated-session-123.properties");
-		assertTrue("Migrated session file should exist at " + migratedSessionFile.getAbsolutePath(),
-				migratedSessionFile.exists());
+		assertTrue(migratedSessionFile.exists(), "Migrated session file should exist at " + migratedSessionFile.getAbsolutePath());
 
 		List<CertificateStub> allSessions = handler.getAllSessions();
 		assertEquals(1, allSessions.size());
@@ -770,9 +766,8 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		handler.addSession(cert);
 
 		File sessionFile = new File(BASE_PATH, "state/sessions/disabled-session-123.properties");
-		assertFalse("Session file should NOT be created when persistSessions is false", sessionFile.exists());
-		assertTrue("getAllSessions should return empty list when persistSessions is false",
-				handler.getAllSessions().isEmpty());
+		assertFalse(sessionFile.exists(), "Session file should NOT be created when persistSessions is false");
+		assertTrue(handler.getAllSessions().isEmpty(), "getAllSessions should return empty list when persistSessions is false");
 	}
 
 	@Test
@@ -800,8 +795,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 		// Verify sessions are NOT migrated to individual state files
 		File migratedSessionFile = new File(testBasePath, "state/sessions/migrated-session-disabled.properties");
-		assertFalse("Migrated session file should NOT exist when persistSessions is false",
-				migratedSessionFile.exists());
+		assertFalse(migratedSessionFile.exists(), "Migrated session file should NOT exist when persistSessions is false");
 		assertTrue(handler.getAllSessions().isEmpty());
 
 		// Clean up

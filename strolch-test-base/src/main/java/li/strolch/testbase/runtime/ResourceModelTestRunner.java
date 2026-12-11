@@ -27,7 +27,7 @@ import li.strolch.runtime.privilege.PrivilegeHandler;
 import java.util.*;
 
 import static li.strolch.model.ModelGenerator.*;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 @SuppressWarnings("nls")
 public class ResourceModelTestRunner {
@@ -86,19 +86,19 @@ public class ResourceModelTestRunner {
 		// query size
 		try (StrolchTransaction tx = this.runtimeMock.getRealm(this.realmName).openTx(this.certificate, "test", true)) {
 			long size = tx.getResourceMap().querySize(tx);
-			assertEquals("Should have three objects", 3, size);
+			assertEquals(3, size, "Should have three objects");
 
 			size = tx.getResourceMap().querySize(tx, "QTestType1");
-			assertEquals("Should have only one object of type 'QTestType1'", 1, size);
+			assertEquals(1, size, "Should have only one object of type 'QTestType1'");
 
 			size = tx.getResourceMap().querySize(tx, "QTestType2");
-			assertEquals("Should have only one object of type 'QTestType1'", 1, size);
+			assertEquals(1, size, "Should have only one object of type 'QTestType1'");
 
 			size = tx.getResourceMap().querySize(tx, "QTestType3");
-			assertEquals("Should have only one object of type 'QTestType1'", 1, size);
+			assertEquals(1, size, "Should have only one object of type 'QTestType1'");
 
 			size = tx.getResourceMap().querySize(tx, "NonExistingType");
-			assertEquals("Should have zero objects of type 'NonExistingType'", 0, size);
+			assertEquals(0, size, "Should have zero objects of type 'NonExistingType'");
 
 			assertEquals(1L, tx.getResourceMap().querySize(tx, resource1));
 			assertEquals(1L, tx.getResourceMap().querySize(tx, resource2));
@@ -145,9 +145,9 @@ public class ResourceModelTestRunner {
 		try (StrolchTransaction tx = this.runtimeMock.getRealm(this.realmName).openTx(this.certificate, "test", true)) {
 			updatedResource = tx.getResourceBy(TYPE, ID, true);
 		}
-		assertNotNull("Should read Resource with id " + ID, updatedResource);
+		assertNotNull(updatedResource, "Should read Resource with id " + ID);
 		if (this.runtimeMock.getRealm(this.realmName).getMode() != DataStoreMode.CACHED)
-			assertNotSame("Objects can't be the same reference after re-reading!", readResource, updatedResource);
+			assertNotSame(readResource, updatedResource, "Objects can't be the same reference after re-reading!");
 		StringParameter updatedParam = readResource.getParameter(BAG_ID, PARAM_STRING_ID);
 		assertEquals(newStringValue, updatedParam.getValue());
 
@@ -162,7 +162,7 @@ public class ResourceModelTestRunner {
 		// fail to re-read
 		try (StrolchTransaction tx = this.runtimeMock.getRealm(this.realmName).openTx(this.certificate, "test", true)) {
 			Resource resource = tx.getResourceBy(TYPE, ID);
-			assertNull("Should not read Resource with id " + ID, resource);
+			assertNull(resource, "Should not read Resource with id " + ID);
 		}
 
 		// create with same ID, but different types

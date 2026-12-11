@@ -16,10 +16,10 @@
 package li.strolch.model;
 
 import li.strolch.model.parameter.Parameter;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import static li.strolch.model.ModelGenerator.*;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Robert von Burg <eitch@eitchnet.ch>

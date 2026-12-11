@@ -27,9 +27,9 @@ import li.strolch.utils.collections.MapOfSets;
 import li.strolch.utils.helper.StringHelper;
 import li.strolch.utils.iso8601.ISO8601;
 import org.hamcrest.MatcherAssert;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -43,7 +43,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.util.stream.Collectors.toSet;
 import static org.hamcrest.Matchers.containsInAnyOrder;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class GenericReportTest {
 
@@ -53,14 +53,14 @@ public class GenericReportTest {
 	private static RuntimeMock runtimeMock;
 	private static Certificate certificate;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 		runtimeMock = new RuntimeMock().mockRuntime(RUNTIME_PATH, CONFIG_SRC);
 		runtimeMock.startContainer();
 		certificate = runtimeMock.loginTest();
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (runtimeMock != null) {
 			runtimeMock.logout(certificate);

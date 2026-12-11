@@ -17,9 +17,9 @@
 package li.strolch.utils;
 
 import org.bouncycastle.openpgp.api.OpenPGPKey;
-import org.junit.Before;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 import org.pgpainless.PGPainless;
 import org.pgpainless.algorithm.DocumentSignatureType;
 import org.pgpainless.algorithm.OpenPGPKeyVersion;
@@ -41,7 +41,7 @@ import java.util.Optional;
 import java.util.Properties;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class SmtpMailerTest {
 
@@ -55,7 +55,7 @@ public class SmtpMailerTest {
 
 	private SmtpMailer emailSender;
 
-	@Before
+	@BeforeEach
 	public void setUpBefore() {
 		this.emailSender = createMailer();
 		this.emailSender.addRecipientPublicKeyFileName(RECIPIENT_PUBLIC_KEY_FILE_NAME);
@@ -154,7 +154,7 @@ public class SmtpMailerTest {
 		SmtpMailer mailer = createMailer();
 		IllegalStateException e = assertThrows(IllegalStateException.class,
 				() -> mailer.setSigningKeyFileName(keyFile.getAbsolutePath(), "test".toCharArray()));
-		assertTrue(e.getMessage(), e.getMessage().contains("has expired"));
+		assertTrue(e.getMessage().contains("has expired"), e.getMessage());
 		assertNull(mailer.getSigningKeyFingerprint());
 	}
 
@@ -181,7 +181,7 @@ public class SmtpMailerTest {
 		return path.toFile();
 	}
 
-	@Ignore("Requires configured username and password")
+	@Disabled("Requires configured username and password")
 	@Test
 	public void shouldSendUnsignedMail() {
 
@@ -191,7 +191,7 @@ public class SmtpMailerTest {
 		this.emailSender.sendUnsignedMail(RECIPIENT, subject, plainText);
 	}
 
-	@Ignore("Requires configured username and password")
+	@Disabled("Requires configured username and password")
 	@Test
 	public void shouldSendUnsignedMailWithUnsignedAttachment() {
 		String subject = "Unsigned email test with unsigned attachment";
@@ -204,7 +204,7 @@ public class SmtpMailerTest {
 		this.emailSender.sendUnsignedMailWithAttachment(RECIPIENT, subject, plainText, mailAttachment);
 	}
 
-	@Ignore("Requires configured username and password")
+	@Disabled("Requires configured username and password")
 	@Test
 	public void shouldSendUnsignedMailWithSignedAttachment() {
 
@@ -217,7 +217,7 @@ public class SmtpMailerTest {
 		this.emailSender.sendUnsignedMailWithAttachment(RECIPIENT, subject, plainText, mailAttachment);
 	}
 
-	@Ignore("Requires configured username and password")
+	@Disabled("Requires configured username and password")
 	@Test
 	public void shouldSendSignedMail() {
 
@@ -229,7 +229,7 @@ public class SmtpMailerTest {
 		this.emailSender.sendMailSignedIfAvailable(RECIPIENT, subject, plainText);
 	}
 
-	@Ignore("Requires configured username and password")
+	@Disabled("Requires configured username and password")
 	@Test
 	public void shouldSendEncryptedMail() {
 
@@ -241,7 +241,7 @@ public class SmtpMailerTest {
 		this.emailSender.sendEncryptedEmail(RECIPIENT, subject, mailText, secretText, encryptedTextFileName);
 	}
 
-	@Ignore("Requires configured username and password")
+	@Disabled("Requires configured username and password")
 	@Test
 	public void shouldSendEncryptedMailWithAttachment() {
 

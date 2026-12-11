@@ -26,16 +26,16 @@ import li.strolch.runtime.StrolchConstants;
 import li.strolch.testbase.runtime.RuntimeMock;
 import li.strolch.utils.Version;
 import li.strolch.utils.collections.MapOfLists;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class MigrationsTest {
 
@@ -45,7 +45,7 @@ public class MigrationsTest {
 	protected static RuntimeMock runtimeMock;
 	protected static Certificate certificate;
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() {
 
 		File rootPath = new File(RUNTIME_PATH);
@@ -57,7 +57,7 @@ public class MigrationsTest {
 		certificate = runtimeMock.getPrivilegeHandler().authenticate("test", "test".toCharArray());
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void afterClass() {
 		if (runtimeMock != null)
 			runtimeMock.destroyRuntime();
@@ -79,7 +79,7 @@ public class MigrationsTest {
 		assertNull(lastMigrations.getList("other"));
 
 		MapOfLists<String, Version> migrationsToRun = migrationsHandler.queryMigrationsToRun(certificate);
-		assertTrue("Expected to have all migrations run", migrationsToRun.isEmpty());
+		assertTrue(migrationsToRun.isEmpty(), "Expected to have all migrations run");
 
 		// assert new current version
 		currentVersions = migrationsHandler.getCurrentVersions(certificate);

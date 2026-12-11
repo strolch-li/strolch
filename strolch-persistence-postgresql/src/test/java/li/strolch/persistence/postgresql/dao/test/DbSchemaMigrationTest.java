@@ -19,8 +19,8 @@ import li.strolch.db.DbException;
 import li.strolch.db.DbSchemaVersionCheck;
 import li.strolch.persistence.postgresql.PostgreSqlPersistenceHandler;
 import li.strolch.utils.Version;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,7 +43,7 @@ public class DbSchemaMigrationTest {
 
 	private static final Logger logger = LoggerFactory.getLogger(DbSchemaMigrationTest.class);
 
-	@BeforeClass
+	@BeforeAll
 	public static void beforeClass() throws Exception {
 		dropSchema(DbSchemaMigrationTest.class.getSimpleName(), SCRIPT_PREFIX_ARCHIVE, DB_URL, DB_USERNAME,
 				DB_PASSWORD);

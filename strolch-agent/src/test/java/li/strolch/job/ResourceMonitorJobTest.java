@@ -28,7 +28,7 @@ import li.strolch.model.parameter.BooleanParameter;
 import li.strolch.model.parameter.StringListParameter;
 import li.strolch.model.parameter.StringParameter;
 import li.strolch.persistence.api.StrolchTransaction;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
@@ -44,7 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static li.strolch.runtime.StrolchConstants.TYPE_STROLCH_JOB;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ResourceMonitorJobTest {
 
@@ -342,7 +342,7 @@ public class ResourceMonitorJobTest {
 					}
 					appender.list.clear();
 					monitor.execute(ctx);
-					assertTrue("Verbose=false must suppress monitor status logs", appender.list.isEmpty());
+					assertTrue(appender.list.isEmpty(), "Verbose=false must suppress monitor status logs");
 				});
 			} finally {
 				logger.detachAppender(appender);

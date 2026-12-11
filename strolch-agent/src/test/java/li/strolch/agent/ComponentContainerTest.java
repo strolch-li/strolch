@@ -28,14 +28,14 @@ import li.strolch.runtime.configuration.model.ResourceGeneratorHandlerTest;
 import li.strolch.runtime.configuration.model.ServiceHandlerTest;
 import li.strolch.runtime.configuration.model.ServiceResultTest;
 import li.strolch.runtime.privilege.PrivilegeHandler;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static li.strolch.model.ModelGenerator.*;
 import static li.strolch.runtime.StrolchConstants.DEFAULT_REALM;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SuppressWarnings("nls")
 public class ComponentContainerTest {

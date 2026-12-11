@@ -16,12 +16,12 @@
 package li.strolch.model.timevalue;
 
 import li.strolch.model.timevalue.impl.*;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
 import java.util.Set;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Basic tests for a {@link TimeVariable} with {@link StringValue}.

@@ -25,7 +25,7 @@ import li.strolch.job.ResourceMonitorSampler.Metric;
 import li.strolch.job.ResourceMonitorSampler.Snapshot;
 import li.strolch.job.ResourceMonitorSampler.Status;
 import li.strolch.persistence.api.StrolchTransaction;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.time.Duration;
@@ -34,7 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ResourceMonitorStateStoreTest {
 
