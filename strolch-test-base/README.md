@@ -3,7 +3,7 @@ li.strolch.testbase
 
 Test base for the li.strolch.* projects
 
-## JUnit 5 consumer setup
+## JUnit 6 consumer setup
 
 `strolch-test-base` publishes `AbstractModelTest` and runtime helpers that use the Jupiter API. The
 Jupiter API is a compile dependency of the artifact, but the Jupiter engine is not transitive:
@@ -17,7 +17,7 @@ Import the JUnit BOM at the version aligned with the Strolch release, then decla
         <dependency>
             <groupId>org.junit</groupId>
             <artifactId>junit-bom</artifactId>
-            <version>5.12.2</version>
+            <version>6.1.3</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>

@@ -114,7 +114,7 @@
     "prop:jersey.version": {
       "action": "patch_only"
     },
-    "prop:junit5.version": {
+    "prop:junit.version": {
       "action": "patch_only"
     },
     "prop:logback.version": {
