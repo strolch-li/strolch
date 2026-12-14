@@ -16,18 +16,26 @@
 
 package li.strolch.job;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import li.strolch.RuntimeMock;
 import li.strolch.agent.api.StrolchAgent;
 import li.strolch.runtime.configuration.RuntimeConfiguration;
+import li.strolch.utils.helper.FileHelper;
 import org.jetbrains.annotations.NotNull;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -107,11 +115,13 @@ public class ClearAdditionalTempPathsJobTest {
 			if (!prefixDir.exists() && !prefixDir.mkdirs())
 				throw new IOException("Failed to create prefix dir " + prefixDir.getAbsolutePath());
 
-			File oldFile = createOldFile(prefixDir, "old.txt", 8);
+			File oldFile = createOldFile(prefixDir, "old.txt", 8, 1536);
+			String expectedSize = FileHelper.humanizeFileSize(oldFile.length());
 
 			File newFile = new File(prefixDir, "new.txt");
 			if (!newFile.createNewFile())
 				throw new IOException("Failed to create new file " + newFile.getAbsolutePath());
+			Files.write(newFile.toPath(), new byte[512]);
 
 			// Enable deletion
 			Map<String, String> properties1 = agent.getRuntimeConfiguration().getAsMap();
@@ -119,9 +129,11 @@ public class ClearAdditionalTempPathsJobTest {
 			properties1.put(PROP_TEMP_RETENTION_DEFAULT, "P7D");
 			agent.getRuntimeConfiguration().updateProperties(properties1);
 
-			// Run job
-			ClearTempPathJob job = new ClearTempPathJob(agent, "test", "test", JobMode.Manual);
-			job.execute(null);
+			try (LogCapture logs = new LogCapture(ClearTempPathJob.class)) {
+				ClearTempPathJob job = new ClearTempPathJob(agent, "test", "test", JobMode.Manual);
+				job.execute(null);
+				assertTrue(logs.messages().stream().anyMatch(message -> message.contains(expectedSize)));
+			}
 
 			// Verify (default retention is P7D)
 			assertFalse("Old file should be deleted", oldFile.exists());
@@ -207,9 +219,14 @@ public class ClearAdditionalTempPathsJobTest {
 
 	@NotNull
 	private static File createOldFile(File prefixDir, String file, int days) throws IOException {
+		return createOldFile(prefixDir, file, days, 0);
+	}
+
+	private static File createOldFile(File prefixDir, String file, int days, int size) throws IOException {
 		File old3 = new File(prefixDir, file);
 		if (!old3.createNewFile())
 			throw new IOException("Failed to create old file " + old3.getAbsolutePath());
+		Files.write(old3.toPath(), new byte[size]);
 		if (!old3.setLastModified(System.currentTimeMillis() - Duration.ofDays(days).toMillis()))
 			throw new IOException("Failed to set last modified date on old file " + old3.getAbsolutePath());
 		return old3;
@@ -263,11 +280,14 @@ public class ClearAdditionalTempPathsJobTest {
 			File tempPath = agent.getRuntimeConfiguration().getTempPath();
 
 			// Create old file
-			File oldFile = createOldFile(tempPath, "old1.txt", 100);
+			File oldFile = createOldFile(tempPath, "old1.txt", 100, 2048);
+			String expectedSize = FileHelper.humanizeFileSize(oldFile.length());
 
-			// Run job
-			ClearTempPathJob job = new ClearTempPathJob(agent, "test", "test", JobMode.Manual);
-			job.execute(null);
+			try (LogCapture logs = new LogCapture(ClearTempPathJob.class)) {
+				ClearTempPathJob job = new ClearTempPathJob(agent, "test", "test", JobMode.Manual);
+				job.execute(null);
+				assertTrue(logs.messages().stream().anyMatch(message -> message.contains(expectedSize)));
+			}
 
 			// Verify: old file should still exist because we are in simulation mode
 			assertTrue("old file should still exist in simulation mode", oldFile.exists());
@@ -285,7 +305,8 @@ public class ClearAdditionalTempPathsJobTest {
 			if (!customTempPath.mkdirs())
 				fail("Failed to create custom temp path " + customTempPath.getAbsolutePath());
 
-			File oldFile = createOldFile(customTempPath, "old1.txt", 10);
+			File oldFile = createOldFile(customTempPath, "old1.txt", 10, 3072);
+			String expectedSize = FileHelper.humanizeFileSize(oldFile.length());
 
 			Map<String, String> properties = agent.getRuntimeConfiguration().getAsMap();
 			properties.put(PROP_TEMP_RETENTION_DELETE_ENABLED, "true");
@@ -294,10 +315,40 @@ public class ClearAdditionalTempPathsJobTest {
 			properties.put(PROP_CLEAR_TEMP_PATH_PREFIX + "custom.retention", "P7D");
 			agent.getRuntimeConfiguration().updateProperties(properties);
 
-			ClearAdditionalTempPathsJob job = new ClearAdditionalTempPathsJob(agent, "test", "test", JobMode.Manual);
-			job.execute(null);
+			try (LogCapture logs = new LogCapture(ClearAdditionalTempPathsJob.class)) {
+				ClearAdditionalTempPathsJob job = new ClearAdditionalTempPathsJob(agent, "test", "test",
+						JobMode.Manual);
+				job.execute(null);
+				assertTrue(logs.messages().stream().anyMatch(message -> message.contains(expectedSize)));
+			}
 
 			assertFalse("Old file in custom temp path should be deleted", oldFile.exists());
+		}
+	}
+
+	private static class LogCapture implements AutoCloseable {
+		private final Logger logger;
+		private final Level previousLevel;
+		private final ListAppender<ILoggingEvent> appender;
+
+		private LogCapture(Class<?> loggerClass) {
+			this.logger = (Logger) LoggerFactory.getLogger(loggerClass);
+			this.previousLevel = this.logger.getLevel();
+			this.appender = new ListAppender<>();
+			this.appender.start();
+			this.logger.setLevel(Level.INFO);
+			this.logger.addAppender(this.appender);
+		}
+
+		private List<String> messages() {
+			return this.appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+		}
+
+		@Override
+		public void close() {
+			this.logger.detachAppender(this.appender);
+			this.appender.stop();
+			this.logger.setLevel(this.previousLevel);
 		}
 	}
 }
