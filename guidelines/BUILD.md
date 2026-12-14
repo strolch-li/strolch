@@ -4,8 +4,7 @@ The project is a multi-module Maven project.
 
 ## Prerequisites
 
-- Java (JDK 25 or higher recommended, as it is common for modern Strolch projects). Code should be written using latest
-  Java 24 concepts, APIs, etc.
+- Java (JDK 25 or higher). Code should use stable Java language features and APIs supported by Java 25 or newer.
 - Maven 3.6+.
 
 ## Build Instructions
