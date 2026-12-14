@@ -106,17 +106,17 @@ public class ClearTempPathJob extends StrolchJob {
 		if (stats.deletedFiles > 0 || stats.deletedDirs > 0 || stats.failedDeletions > 0) {
 			if (deleteEnabled) {
 				logger.info(
-						"Cleared {} files with a total size of {} and {} empty directories in temp path {}. ({} failed deletions)",
+						"Cleared {} files with a total size of {} and {} empty directories in temp path {} ({} failed deletions)",
 						stats.deletedFiles, FileHelper.humanizeFileSize(stats.deletedBytes), stats.deletedDirs,
 						path.getAbsolutePath(), stats.failedDeletions);
 			} else {
 				logger.info(
-						"Simulation: would have cleared {} files with a total size of {} and {} empty directories in temp path {}.",
+						"Simulation: would have cleared {} files with a total size of {} and {} empty directories in temp path {}",
 						stats.deletedFiles, FileHelper.humanizeFileSize(stats.deletedBytes), stats.deletedDirs,
 						path.getAbsolutePath());
 			}
 		} else {
-			logger.info("No old data to clear in temp path {}.", path.getAbsolutePath());
+			logger.info("No old data to clear in temp path {}", path.getAbsolutePath());
 		}
 	}
 
