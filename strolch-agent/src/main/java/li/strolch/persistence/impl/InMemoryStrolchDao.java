@@ -22,6 +22,7 @@ import li.strolch.persistence.api.StrolchPersistenceException;
 import li.strolch.utils.collections.MapOfLists;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -35,8 +36,8 @@ public class InMemoryStrolchDao<T extends StrolchRootElement> implements Strolch
 		this.elements = new MapOfLists<>();
 	}
 
-	public MapOfLists<String, T> getElements() {
-		return this.elements;
+	public synchronized MapOfLists<String, T> getElements() {
+		return new MapOfLists<>(this.elements);
 	}
 
 	@Override
@@ -45,12 +46,12 @@ public class InMemoryStrolchDao<T extends StrolchRootElement> implements Strolch
 	}
 
 	@Override
-	public long querySize() {
+	public synchronized long querySize() {
 		return this.elements.size();
 	}
 
 	@Override
-	public long querySize(String... types) {
+	public synchronized long querySize(String... types) {
 		long size = 0L;
 		for (String type : types) {
 			size += this.elements.size(type);
@@ -59,12 +60,12 @@ public class InMemoryStrolchDao<T extends StrolchRootElement> implements Strolch
 	}
 
 	@Override
-	public long querySize(T element) {
+	public synchronized long querySize(T element) {
 		return querySize(element.getType(), element.getId());
 	}
 
 	@Override
-	public long querySize(String type, String id) {
+	public synchronized long querySize(String type, String id) {
 		List<T> list = this.elements.getList(type);
 		if (list == null || list.isEmpty())
 			return 0L;
@@ -72,22 +73,22 @@ public class InMemoryStrolchDao<T extends StrolchRootElement> implements Strolch
 	}
 
 	@Override
-	public Set<String> queryTypes() throws StrolchPersistenceException {
-		return this.elements.keySet();
+	public synchronized Set<String> queryTypes() throws StrolchPersistenceException {
+		return new HashSet<>(this.elements.keySet());
 	}
 
 	@Override
-	public List<T> queryAll() throws StrolchPersistenceException {
+	public synchronized List<T> queryAll() throws StrolchPersistenceException {
 		return this.elements.values();
 	}
 
 	@Override
-	public List<T> queryAll(long limit, long offset) throws StrolchPersistenceException {
+	public synchronized List<T> queryAll(long limit, long offset) throws StrolchPersistenceException {
 		return this.elements.values().stream().skip(offset).limit(limit).collect(toList());
 	}
 
 	@Override
-	public List<T> queryAll(String... types) throws StrolchPersistenceException {
+	public synchronized List<T> queryAll(String... types) throws StrolchPersistenceException {
 		List<T> values = new ArrayList<>();
 		for (String type : types) {
 			if (this.elements.containsList(type))
@@ -97,54 +98,54 @@ public class InMemoryStrolchDao<T extends StrolchRootElement> implements Strolch
 	}
 
 	@Override
-	public List<T> queryAll(long limit, long offset, String... types) throws StrolchPersistenceException {
+	public synchronized List<T> queryAll(long limit, long offset, String... types) throws StrolchPersistenceException {
 		return this.queryAll(types).stream().skip(offset).limit(limit).collect(toList());
 	}
 
 	@Override
-	public void save(T element) throws StrolchPersistenceException {
+	public synchronized void save(T element) throws StrolchPersistenceException {
 		this.elements.addElement(element.getType(), element);
 	}
 
 	@Override
-	public void saveAll(List<T> elements) throws StrolchPersistenceException {
+	public synchronized void saveAll(List<T> elements) throws StrolchPersistenceException {
 		elements.forEach(this::save);
 	}
 
 	@Override
-	public void update(T element) throws StrolchPersistenceException {
+	public synchronized void update(T element) throws StrolchPersistenceException {
 		save(element);
 	}
 
 	@Override
-	public void updateAll(List<T> elements) throws StrolchPersistenceException {
+	public synchronized void updateAll(List<T> elements) throws StrolchPersistenceException {
 		saveAll(elements);
 	}
 
 	@Override
-	public void remove(T element) throws StrolchPersistenceException {
+	public synchronized void remove(T element) throws StrolchPersistenceException {
 		this.elements.removeElement(element.getType(), element);
 	}
 
 	@Override
-	public void removeAll(List<T> elements) throws StrolchPersistenceException {
+	public synchronized void removeAll(List<T> elements) throws StrolchPersistenceException {
 		elements.forEach(this::remove);
 	}
 
 	@Override
-	public long removeAll() throws StrolchPersistenceException {
+	public synchronized long removeAll() throws StrolchPersistenceException {
 		int size = this.elements.size();
 		this.elements.clear();
 		return size;
 	}
 
 	@Override
-	public long removeAllBy(String type) throws StrolchPersistenceException {
+	public synchronized long removeAllBy(String type) throws StrolchPersistenceException {
 		return this.elements.removeList(type).size();
 	}
 
 	@Override
-	public T queryBy(String type, String id, int version) throws StrolchPersistenceException {
+	public synchronized T queryBy(String type, String id, int version) throws StrolchPersistenceException {
 		List<T> list = this.elements.getList(type);
 		if (list == null || list.isEmpty())
 			return null;

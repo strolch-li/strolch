@@ -42,7 +42,7 @@ public class InMemoryOrderDao implements OrderDao {
 
 	@Override
 	public long querySize(DateRange dateRange) {
-		return instance.getElements().values().stream().filter(o -> dateRange.contains(o.getDate())).count();
+		return queryAllSnapshot().stream().filter(o -> dateRange.contains(o.getDate())).count();
 	}
 
 	@Override
@@ -62,9 +62,7 @@ public class InMemoryOrderDao implements OrderDao {
 
 	@Override
 	public long querySize(DateRange dateRange, String... types) {
-		return instance
-				.getElements()
-				.values()
+		return queryAllSnapshot()
 				.stream()
 				.filter(o -> isIn(o, types))
 				.filter(o -> dateRange.contains(o.getDate()))
@@ -91,7 +89,7 @@ public class InMemoryOrderDao implements OrderDao {
 
 	@Override
 	public List<Order> queryAll(DateRange dateRange) throws StrolchPersistenceException {
-		return instance.getElements().values().stream().filter(o -> dateRange.contains(o.getDate())).collect(toList());
+		return queryAllSnapshot().stream().filter(o -> dateRange.contains(o.getDate())).collect(toList());
 	}
 
 	@Override
@@ -102,9 +100,7 @@ public class InMemoryOrderDao implements OrderDao {
 	@Override
 	public List<Order> queryAll(DateRange dateRange, long limit, long offset, boolean asc)
 			throws StrolchPersistenceException {
-		return instance
-				.getElements()
-				.values()
+		return queryAllSnapshot()
 				.stream()
 				.filter(o -> dateRange.contains(o.getDate()))
 				.skip(offset)
@@ -124,9 +120,7 @@ public class InMemoryOrderDao implements OrderDao {
 
 	@Override
 	public List<Order> queryAll(DateRange dateRange, String... types) throws StrolchPersistenceException {
-		return instance
-				.getElements()
-				.values()
+		return queryAllSnapshot()
 				.stream()
 				.filter(o -> isIn(o, types))
 				.filter(o -> dateRange.contains(o.getDate()))
@@ -136,15 +130,17 @@ public class InMemoryOrderDao implements OrderDao {
 	@Override
 	public List<Order> queryAll(DateRange dateRange, long limit, long offset, boolean asc, String... types)
 			throws StrolchPersistenceException {
-		return instance
-				.getElements()
-				.values()
+		return queryAllSnapshot()
 				.stream()
 				.filter(o -> isIn(o, types))
 				.filter(o -> dateRange.contains(o.getDate()))
 				.skip(offset)
 				.limit(limit)
 				.collect(toList());
+	}
+
+	private List<Order> queryAllSnapshot() {
+		return instance.getElements().values();
 	}
 
 	@Override
