@@ -19,6 +19,7 @@ package li.strolch.job;
 import li.strolch.agent.api.StrolchAgent;
 import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.runtime.configuration.RuntimeConfiguration;
+import li.strolch.utils.helper.FileHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -98,11 +99,15 @@ public class ClearTempPathJob extends StrolchJob {
 	protected void logStats(Logger logger, File path, Stats stats, boolean deleteEnabled) {
 		if (stats.deletedFiles > 0 || stats.deletedDirs > 0 || stats.failedDeletions > 0) {
 			if (deleteEnabled) {
-				logger.info("Cleared {} files and {} empty directories in temp path {}. ({} failed deletions)",
-						stats.deletedFiles, stats.deletedDirs, path.getAbsolutePath(), stats.failedDeletions);
+				logger.info(
+						"Cleared {} files with a total size of {} and {} empty directories in temp path {}. ({} failed deletions)",
+						stats.deletedFiles, FileHelper.humanizeFileSize(stats.deletedBytes), stats.deletedDirs,
+						path.getAbsolutePath(), stats.failedDeletions);
 			} else {
-				logger.info("Simulation: would have cleared {} files and {} empty directories in temp path {}.",
-						stats.deletedFiles, stats.deletedDirs, path.getAbsolutePath());
+				logger.info(
+						"Simulation: would have cleared {} files with a total size of {} and {} empty directories in temp path {}.",
+						stats.deletedFiles, FileHelper.humanizeFileSize(stats.deletedBytes), stats.deletedDirs,
+						path.getAbsolutePath());
 			}
 		} else {
 			logger.info("No old data to clear in temp path {}.", path.getAbsolutePath());
@@ -154,9 +159,11 @@ public class ClearTempPathJob extends StrolchJob {
 		Instant lastModified = Instant.ofEpochMilli(file.lastModified());
 		Instant threshold = Instant.now().minus(retention);
 		if (lastModified.isBefore(threshold)) {
+			long fileSize = file.length();
 			if (deleteEnabled) {
 				if (file.delete()) {
 					stats.deletedFiles++;
+					stats.deletedBytes += fileSize;
 					if (verbose)
 						logger.info("Deleted old temp file {}", file.getAbsolutePath());
 				} else {
@@ -165,6 +172,7 @@ public class ClearTempPathJob extends StrolchJob {
 				}
 			} else {
 				stats.deletedFiles++;
+				stats.deletedBytes += fileSize;
 				logger.info("Would delete old temp file {}", file.getAbsolutePath());
 			}
 		}
@@ -190,5 +198,6 @@ public class ClearTempPathJob extends StrolchJob {
 		public int deletedFiles;
 		public int deletedDirs;
 		public int failedDeletions;
+		public long deletedBytes;
 	}
 }
