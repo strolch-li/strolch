@@ -16,6 +16,7 @@
 package li.strolch.privilege.xml;
 
 import li.strolch.privilege.model.UserState;
+import li.strolch.privilege.model.internal.ExternalIdentity;
 import li.strolch.privilege.model.internal.PasswordCrypt;
 import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.model.internal.UserHistory;
@@ -133,10 +134,21 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 		Map<String, String> parameters;
 		UserHistory history;
 		boolean passwordChangeRequested;
+		String externalIssuer;
+		String externalSubject;
+		boolean externalIdentityPresent;
+		boolean externalIdentityBlocked;
+		boolean externalRoleOverridePresent;
+		final Set<String> externalRoleOverride;
+		boolean externalMappedRolesPresent;
+		final Set<String> externalMappedRoles;
+		long authorizationVersion;
 
 		public UserParser() {
 			this.groups = new HashSet<>();
 			this.userRoles = new HashSet<>();
+			this.externalRoleOverride = new HashSet<>();
+			this.externalMappedRoles = new HashSet<>();
 		}
 
 		@Override
@@ -151,6 +163,16 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 				String password = attributes.getValue(ATTR_PASSWORD);
 				String salt = attributes.getValue(ATTR_SALT);
 				this.passwordCrypt = PasswordCrypt.parse(password, salt);
+				String authorizationVersion = attributes.getValue(ATTR_AUTHORIZATION_VERSION);
+				this.authorizationVersion = authorizationVersion == null ? 0 : Long.parseLong(authorizationVersion);
+			} else if (qName.equals(EXTERNAL_IDENTITY)) {
+				this.externalIdentityPresent = true;
+				this.externalIssuer = attributes.getValue(ATTR_ISSUER);
+				this.externalSubject = attributes.getValue(ATTR_SUBJECT);
+				this.externalIdentityBlocked = Boolean.parseBoolean(attributes.getValue(ATTR_BLOCKED));
+				this.externalRoleOverridePresent = Boolean.parseBoolean(attributes.getValue(ATTR_ROLE_OVERRIDE));
+				this.externalMappedRolesPresent = Boolean.parseBoolean(
+						attributes.getValue(ATTR_MAPPED_ROLES_PRESENT));
 			} else if (qName.equals(HISTORY)) {
 				this.history = UserHistory.EMPTY;
 			}
@@ -176,13 +198,27 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 						this.history = this.history.withLastPasswordChange(ISO8601.parseToZdt(getText()));
 				case GROUP -> this.groups.add(getText());
 				case ROLE -> this.userRoles.add(getText());
+				case MANUAL_ROLE -> this.externalRoleOverride.add(getText());
+				case MAPPED_ROLE -> this.externalMappedRoles.add(getText());
+				case EXTERNAL_IDENTITY -> {
+					if (this.externalIssuer == null || this.externalSubject == null)
+						throw new IllegalArgumentException("External identity must contain an issuer and subject");
+					if (!this.externalRoleOverridePresent && !this.externalRoleOverride.isEmpty())
+						throw new IllegalArgumentException("Manual roles require an explicit role override");
+				}
 				case USER -> {
 					if (this.history == null)
 						this.history = UserHistory.EMPTY;
 
+					Set<String> mappedRoles = this.externalMappedRolesPresent ? this.externalMappedRoles :
+							this.externalIdentityPresent && !this.externalRoleOverridePresent ? this.userRoles : Set.of();
+					ExternalIdentity externalIdentity = this.externalIdentityPresent ? new ExternalIdentity(
+							this.externalIssuer, this.externalSubject, this.externalIdentityBlocked,
+							this.externalRoleOverridePresent ? this.externalRoleOverride : null, mappedRoles) : null;
+
 					User user = new User(this.userId, this.username, this.passwordCrypt, this.firstName, this.lastname,
 							this.userState, this.groups, this.userRoles, this.locale, this.parameters,
-							this.passwordChangeRequested, this.history);
+							this.passwordChangeRequested, this.history, externalIdentity, this.authorizationVersion);
 
 					if (verbose)
 						logger.info("New User: {}", user);

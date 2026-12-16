@@ -87,6 +87,10 @@ public class CertificateStubsSaxWriter {
 
 			// sessionId;
 			xmlWriter.writeAttribute(ATTR_SESSION_ID, cert.getSessionId());
+			if (cert.getUserId() != null) {
+				xmlWriter.writeAttribute(ATTR_USER_ID, cert.getUserId());
+				xmlWriter.writeAttribute(ATTR_AUTHORIZATION_VERSION, String.valueOf(cert.getAuthorizationVersion()));
+			}
 
 			// usage;
 			xmlWriter.writeAttribute(ATTR_USAGE, cert.getUsage().name());

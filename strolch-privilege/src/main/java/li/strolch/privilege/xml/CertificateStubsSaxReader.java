@@ -74,6 +74,10 @@ public class CertificateStubsSaxReader extends DefaultHandler {
 				CertificateStub stub = new CertificateStub();
 				stub.usage = Usage.valueOf(attributes.getValue(ATTR_USAGE).trim());
 				stub.sessionId = attributes.getValue(ATTR_SESSION_ID).trim();
+				String userId = attributes.getValue(ATTR_USER_ID);
+				stub.userId = userId == null ? null : userId.trim();
+				String authorizationVersion = attributes.getValue(ATTR_AUTHORIZATION_VERSION);
+				stub.authorizationVersion = authorizationVersion == null ? -1 : Long.parseLong(authorizationVersion);
 				stub.username = attributes.getValue(ATTR_USERNAME).trim();
 				String authTokenS = attributes.getValue(ATTR_AUTH_TOKEN);
 				DBC.INTERIM.assertNotEmpty("authToken missing on sessions data!", authTokenS);
@@ -97,6 +101,8 @@ public class CertificateStubsSaxReader extends DefaultHandler {
 	public static class CertificateStub {
 		private Usage usage;
 		private String sessionId;
+		private String userId;
+		private long authorizationVersion = -1;
 		private String username;
 		private PasswordCrypt authTokenCrypt;
 		private String source;
@@ -121,9 +127,19 @@ public class CertificateStubsSaxReader extends DefaultHandler {
 			this.keepAlive = keepAlive;
 		}
 
+		public CertificateStub(Usage usage, String sessionId, String userId, long authorizationVersion, String username,
+				PasswordCrypt authTokenCrypt, String source, Locale locale, ZonedDateTime loginTime,
+				ZonedDateTime lastAccess, boolean keepAlive) {
+			this(usage, sessionId, username, authTokenCrypt, source, locale, loginTime, lastAccess, keepAlive);
+			this.userId = userId;
+			this.authorizationVersion = authorizationVersion;
+		}
+
 		public CertificateStub(Certificate cert) {
 			this.usage = cert.getUsage();
 			this.sessionId = cert.getSessionId();
+			this.userId = cert.getUserId();
+			this.authorizationVersion = cert.getAuthorizationVersion();
 			this.username = cert.getUsername();
 			this.authTokenCrypt = cert.getAuthTokenCrypt();
 			this.source = cert.getSource();
@@ -147,6 +163,14 @@ public class CertificateStubsSaxReader extends DefaultHandler {
 
 		public String getUsername() {
 			return username;
+		}
+
+		public String getUserId() {
+			return this.userId;
+		}
+
+		public long getAuthorizationVersion() {
+			return this.authorizationVersion;
 		}
 
 		public PasswordCrypt getAuthTokenCrypt() {
