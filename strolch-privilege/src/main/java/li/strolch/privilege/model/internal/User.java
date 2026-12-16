@@ -53,12 +53,21 @@ import static li.strolch.privilege.base.PrivilegeConstants.*;
  */
 public record User(String userId, String username, PasswordCrypt passwordCrypt, String firstname, String lastname,
                    UserState userState, Set<String> groups, Set<String> roles, Locale locale,
-                   Map<String, String> properties, boolean passwordChangeRequested, UserHistory history)
+                   Map<String, String> properties, boolean passwordChangeRequested, UserHistory history,
+                   ExternalIdentity externalIdentity, long authorizationVersion)
 		implements Comparable<User> {
 
 	public User(String userId, String username, PasswordCrypt passwordCrypt, String firstname, String lastname,
 			UserState userState, Set<String> groups, Set<String> roles, Locale locale, Map<String, String> properties,
 			boolean passwordChangeRequested, UserHistory history) {
+		this(userId, username, passwordCrypt, firstname, lastname, userState, groups, roles, locale, properties,
+				passwordChangeRequested, history, null, 0);
+	}
+
+	public User(String userId, String username, PasswordCrypt passwordCrypt, String firstname, String lastname,
+			UserState userState, Set<String> groups, Set<String> roles, Locale locale, Map<String, String> properties,
+			boolean passwordChangeRequested, UserHistory history, ExternalIdentity externalIdentity,
+			long authorizationVersion) {
 
 		DBC.PRE.assertNotEmpty("username must not be empty", username);
 		DBC.PRE.assertNotNull("userState must not be null", userState);
@@ -91,6 +100,10 @@ public record User(String userId, String username, PasswordCrypt passwordCrypt, 
 
 		this.passwordChangeRequested = passwordChangeRequested;
 		this.history = history;
+		this.externalIdentity = externalIdentity;
+		if (authorizationVersion < 0)
+			throw new IllegalArgumentException("authorizationVersion must not be negative");
+		this.authorizationVersion = authorizationVersion;
 	}
 
 	public String getUserId() {
@@ -148,6 +161,14 @@ public record User(String userId, String username, PasswordCrypt passwordCrypt, 
 
 	public UserHistory getHistory() {
 		return this.history;
+	}
+
+	public ExternalIdentity getExternalIdentity() {
+		return this.externalIdentity;
+	}
+
+	public long getAuthorizationVersion() {
+		return this.authorizationVersion;
 	}
 
 	/**
@@ -280,27 +301,51 @@ public record User(String userId, String username, PasswordCrypt passwordCrypt, 
 
 	public User withHistory(UserHistory history) {
 		return new User(this.userId, this.username, this.passwordCrypt, this.firstname, this.lastname, this.userState,
-				this.groups, this.roles, this.locale, this.properties, this.passwordChangeRequested, history);
+				this.groups, this.roles, this.locale, this.properties, this.passwordChangeRequested, history,
+				this.externalIdentity, this.authorizationVersion);
 	}
 
 	public User withUserId(String userId) {
 		DBC.PRE.assertNotEmpty("New userId must not be empty", userId);
 		DBC.PRE.assertEmpty(() -> "User " + this.username + " already has user ID " + this.userId, this.userId);
 		return new User(userId, this.username, this.passwordCrypt, this.firstname, this.lastname, this.userState,
-				this.groups, this.roles, this.locale, this.properties, this.passwordChangeRequested, this.history);
+				this.groups, this.roles, this.locale, this.properties, this.passwordChangeRequested, this.history,
+				this.externalIdentity, this.authorizationVersion);
 	}
 
 	public User withAdditionalProperties(Map<String, String> properties) {
 		DBC.PRE.assertNotNull("properties must not be null", properties);
 		return new User(this.userId, this.username, this.passwordCrypt, this.firstname, this.lastname, this.userState,
 				this.groups, this.roles, this.locale, mergeProperties(this.properties, properties),
-				this.passwordChangeRequested, this.history);
+				this.passwordChangeRequested, this.history, this.externalIdentity, this.authorizationVersion);
 	}
 
 	public User withPasswordCrypt(PasswordCrypt newPasswordCrypt) {
 		DBC.PRE.assertNotNull("newPasswordCrypt must not be null", newPasswordCrypt);
 		return new User(this.userId, this.username, newPasswordCrypt, this.firstname, this.lastname, this.userState,
-				this.groups, this.roles, this.locale, this.properties, this.passwordChangeRequested, this.history);
+				this.groups, this.roles, this.locale, this.properties, this.passwordChangeRequested, this.history,
+				this.externalIdentity, this.authorizationVersion);
+	}
+
+	public User withExternalIdentity(ExternalIdentity externalIdentity) {
+		if (this.externalIdentity != null && !this.externalIdentity.hasSameBinding(externalIdentity))
+			throw new IllegalArgumentException("An external identity binding is immutable");
+		return new User(this.userId, this.username, this.passwordCrypt, this.firstname, this.lastname, this.userState,
+				this.groups, this.roles, this.locale, this.properties, this.passwordChangeRequested, this.history,
+				externalIdentity, this.authorizationVersion);
+	}
+
+	public User withRoles(Set<String> roles) {
+		DBC.PRE.assertNotNull("roles must not be null", roles);
+		return new User(this.userId, this.username, this.passwordCrypt, this.firstname, this.lastname, this.userState,
+				this.groups, Set.copyOf(roles), this.locale, this.properties, this.passwordChangeRequested,
+				this.history, this.externalIdentity, this.authorizationVersion);
+	}
+
+	public User withAuthorizationVersion(long authorizationVersion) {
+		return new User(this.userId, this.username, this.passwordCrypt, this.firstname, this.lastname, this.userState,
+				this.groups, this.roles, this.locale, this.properties, this.passwordChangeRequested, this.history,
+				this.externalIdentity, authorizationVersion);
 	}
 
 	private Map<String, String> mergeProperties(Map<String, String> properties, Map<String, String> properties1) {
