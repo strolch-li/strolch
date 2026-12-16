@@ -85,8 +85,62 @@ public class ResourceMonitorJobTest {
 			assertEquals("host-monitor-1", configuration.get().monitorId());
 			assertEquals(ResourceMonitorJob.NotificationMode.THRESHOLD, configuration.get().notificationMode());
 			assertEquals(List.of("ops@example.org"), configuration.get().recipients());
+			assertTrue(configuration.get().unencryptedRecipients().isEmpty());
 			assertEquals(15.0, configuration.get().diskThresholdFor("/data"), 0.0);
 			assertEquals(80.0, configuration.get().diskThresholdFor("/"), 0.0);
+		}
+	}
+
+	@Test
+	public void shouldParseUnencryptedRecipientsAndAllowOnlyUnencryptedRecipients() {
+		Resource resource = validJobResource();
+		resource.getParameter("recipients", true).setValue(List.of());
+		resource.addParameter(new StringListParameter("unencryptedRecipients", "Unencrypted Recipients",
+				List.of(" admin@example.org ")));
+
+		ResourceMonitorJob.Configuration configuration = ResourceMonitorJob.Configuration.from(resource);
+		assertTrue(configuration.recipients().isEmpty());
+		assertEquals(List.of("admin@example.org"), configuration.unencryptedRecipients());
+	}
+
+	@Test
+	public void shouldRejectConfigurationWithoutAnyRecipients() {
+		Resource resource = validJobResource();
+		resource.getParameter("recipients", true).setValue(List.of());
+		resource.addParameter(new StringListParameter("unencryptedRecipients", "Unencrypted Recipients", List.of()));
+
+		try {
+			ResourceMonitorJob.Configuration.from(resource);
+			fail("Expected empty recipient lists to be rejected");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage().contains("recipient"));
+		}
+	}
+
+	@Test
+	public void shouldRejectBlankUnencryptedRecipient() {
+		Resource resource = validJobResource();
+		resource.addParameter(new StringListParameter("unencryptedRecipients", "Unencrypted Recipients", List.of(" ")));
+
+		try {
+			ResourceMonitorJob.Configuration.from(resource);
+			fail("Expected blank unencrypted recipient to be rejected");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage().contains("unencryptedRecipients"));
+		}
+	}
+
+	@Test
+	public void shouldRejectRecipientConfiguredForBothEncryptionModes() {
+		Resource resource = validJobResource();
+		resource.addParameter(new StringListParameter("unencryptedRecipients", "Unencrypted Recipients",
+				List.of("OPS@example.org")));
+
+		try {
+			ResourceMonitorJob.Configuration.from(resource);
+			fail("Expected recipient overlap to be rejected");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage().contains("both"));
 		}
 	}
 
