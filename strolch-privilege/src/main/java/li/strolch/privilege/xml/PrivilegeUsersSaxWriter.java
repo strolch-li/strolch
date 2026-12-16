@@ -17,6 +17,7 @@ package li.strolch.privilege.xml;
 
 import javanet.staxutils.IndentingXMLStreamWriter;
 import li.strolch.privilege.model.internal.PasswordCrypt;
+import li.strolch.privilege.model.internal.ExternalIdentity;
 import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.model.internal.UserHistory;
 import li.strolch.utils.iso8601.ISO8601;
@@ -65,7 +66,26 @@ public class PrivilegeUsersSaxWriter {
 
 				xmlWriter.writeAttribute(ATTR_USER_ID, user.getUserId());
 				xmlWriter.writeAttribute(ATTR_USERNAME, user.getUsername());
+				xmlWriter.writeAttribute(ATTR_AUTHORIZATION_VERSION, String.valueOf(user.getAuthorizationVersion()));
 				writePassword(user, xmlWriter);
+
+				if (user.getExternalIdentity() != null) {
+					ExternalIdentity externalIdentity = user.getExternalIdentity();
+					xmlWriter.writeStartElement(EXTERNAL_IDENTITY);
+					xmlWriter.writeAttribute(ATTR_ISSUER, externalIdentity.issuer());
+					xmlWriter.writeAttribute(ATTR_SUBJECT, externalIdentity.subject());
+					xmlWriter.writeAttribute(ATTR_BLOCKED, String.valueOf(externalIdentity.blocked()));
+					xmlWriter.writeAttribute(ATTR_ROLE_OVERRIDE,
+							String.valueOf(externalIdentity.roleOverride() != null));
+					xmlWriter.writeAttribute(ATTR_MAPPED_ROLES_PRESENT, "true");
+					if (externalIdentity.roleOverride() != null) {
+						for (String role : externalIdentity.roleOverride())
+							writeStringElement(xmlWriter, MANUAL_ROLE, role);
+					}
+					for (String role : externalIdentity.mappedRoles())
+						writeStringElement(xmlWriter, MAPPED_ROLE, role);
+					xmlWriter.writeEndElement();
+				}
 
 				// add first name element
 				if (isNotEmpty(user.getFirstname()))
