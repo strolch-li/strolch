@@ -39,11 +39,7 @@ import li.strolch.service.api.Command;
 import li.strolch.utils.concurrent.ElementLockingException;
 import li.strolch.utils.objectfilter.ObjectFilterStatistics;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -894,9 +890,7 @@ public interface StrolchTransaction extends AutoCloseable {
 	 */
 	default List<Order> currentOrders(String type) {
 		Map<String, Order> ordersById = new TreeMap<>();
-		streamOrders(type)
-				.filter(order -> !isRemoved(order))
-				.forEach(order -> ordersById.put(order.getId(), order));
+		streamOrders(type).filter(order -> !isRemoved(order)).forEach(order -> ordersById.put(order.getId(), order));
 		streamCachedOrders(type)
 				.filter(order -> !isRemoved(order))
 				.forEach(order -> ordersById.put(order.getId(), order));
@@ -1190,6 +1184,32 @@ public interface StrolchTransaction extends AutoCloseable {
 	 * @throws StrolchException if the {@link StringParameter} is not a properly configured as a reference parameter
 	 */
 	Resource getResourceByRelation(StrolchRootElement element, String refId) throws StrolchException;
+
+	/**
+	 * Retrieves the resource referenced by the specified relation identifier from the given container.
+	 *
+	 * @param container the container holding the relation information used to resolve the resource
+	 * @param refId     the identifier of the relation referencing the resource
+	 *
+	 * @return the resource resolved from the specified relation
+	 *
+	 * @throws StrolchException if the resource cannot be resolved or an error occurs while accessing it
+	 */
+	Resource getResourceByRelation(ParameterBagContainer container, String refId) throws StrolchException;
+
+	/**
+	 * Retrieves the resource referenced by the specified relation from the given container.
+	 *
+	 * @param container    the container holding the relation information
+	 * @param refId        the identifier of the relation or referenced resource to resolve
+	 * @param assertExists whether to throw an exception if the referenced resource cannot be found
+	 *
+	 * @return the resolved resource, or {@code null} if no resource is found and {@code assertExists} is {@code false}
+	 *
+	 * @throws StrolchException if the resource cannot be resolved or if it is required to exist but is missing
+	 */
+	Resource getResourceByRelation(ParameterBagContainer container, String refId, boolean assertExists)
+			throws StrolchException;
 
 	/**
 	 * Returns the {@link Resource} which is referenced by the given {@link StrolchRootElement}. The element must have a
