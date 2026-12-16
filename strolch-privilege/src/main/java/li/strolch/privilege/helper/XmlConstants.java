@@ -46,6 +46,9 @@ public class XmlConstants {
 	public static final String CERTIFICATE = "Certificate";
 	public static final String SESSION_DATA = "SessionData";
 	public static final String USER = "User";
+	public static final String EXTERNAL_IDENTITY = "ExternalIdentity";
+	public static final String MANUAL_ROLE = "ManualRole";
+	public static final String MAPPED_ROLE = "MappedRole";
 	public static final String HISTORY = "History";
 	public static final String FIRST_LOGIN = "FirstLogin";
 	public static final String LAST_LOGIN = "LastLogin";
@@ -72,6 +75,12 @@ public class XmlConstants {
 	public static final String ATTR_VALUE = "value";
 	public static final String ATTR_POLICY = "policy";
 	public static final String ATTR_USER_ID = "userId";
+	public static final String ATTR_ISSUER = "issuer";
+	public static final String ATTR_SUBJECT = "subject";
+	public static final String ATTR_BLOCKED = "blocked";
+	public static final String ATTR_ROLE_OVERRIDE = "roleOverride";
+	public static final String ATTR_MAPPED_ROLES_PRESENT = "mappedRolesPresent";
+	public static final String ATTR_AUTHORIZATION_VERSION = "authorizationVersion";
 	public static final String ATTR_SESSION_ID = "sessionId";
 	public static final String ATTR_USAGE = "usage";
 	public static final String ATTR_USERNAME = "username";
@@ -109,12 +118,15 @@ public class XmlConstants {
 	public static final String PARAM_STATE_DIR = "stateDir";
 	public static final String PARAM_STATE_DIR_DEF = "state";
 	public static final String PARAM_AUTO_MIGRATE_MONOLITHIC = "autoMigrateMonolithic";
+	public static final String PARAM_EXTERNAL_IDENTITIES_ENABLED = "externalIdentitiesEnabled";
 
 	public static final String PROP_FIRST_LOGIN = "firstLogin";
 	public static final String PROP_LAST_LOGIN = "lastLogin";
 	public static final String PROP_LAST_PASSWORD_CHANGE = "lastPasswordChange";
 	public static final String PROP_LAST_USED = "lastUsed";
 	public static final String PROP_SESSION_ID = "sessionId";
+	public static final String PROP_USER_ID = "userId";
+	public static final String PROP_AUTHORIZATION_VERSION = "authorizationVersion";
 	public static final String PROP_USERNAME = "username";
 	public static final String PROP_USAGE = "usage";
 	public static final String PROP_AUTH_TOKEN = "authToken";
