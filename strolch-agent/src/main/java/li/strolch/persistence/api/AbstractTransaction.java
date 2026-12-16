@@ -1085,6 +1085,27 @@ public abstract class AbstractTransaction implements StrolchTransaction {
 	}
 
 	@Override
+	public Resource getResourceByRelation(ParameterBagContainer container, String refId) throws StrolchException {
+		DBC.PRE.assertNotNull("element", container);
+		DBC.PRE.assertNotEmpty("refId", refId);
+		StringParameter refP = container.getParameter(BAG_RELATIONS, refId);
+		if (refP == null)
+			return null;
+		return getResourceBy(refP);
+	}
+
+	@Override
+	public Resource getResourceByRelation(ParameterBagContainer container, String refId, boolean assertExists)
+			throws StrolchException {
+		DBC.PRE.assertNotNull("container", container);
+		DBC.PRE.assertNotEmpty("refId", refId);
+		StringParameter refP = container.getParameter(BAG_RELATIONS, refId, assertExists);
+		if (!assertExists && refP == null)
+			return null;
+		return getResourceBy(refP, assertExists);
+	}
+
+	@Override
 	public List<Resource> getResourcesByRelation(StrolchRootElement element, String refId) throws StrolchException {
 		DBC.PRE.assertNotNull("element", element);
 		DBC.PRE.assertNotEmpty("refId", refId);
