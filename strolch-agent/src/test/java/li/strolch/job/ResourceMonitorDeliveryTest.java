@@ -116,6 +116,7 @@ public class ResourceMonitorDeliveryTest {
 		job.deliverNotification(configuration(List.of("ops@example.org", "admin@example.org")), pending());
 
 		assertEquals(1, mail.calls);
+		assertEquals(0, mail.unencryptedCalls);
 		assertEquals("ops@example.org,admin@example.org", mail.recipients);
 		assertEquals("Resource monitor report", mail.subject);
 		assertEquals("A resource monitor report is attached.", mail.text);
@@ -159,6 +160,37 @@ public class ResourceMonitorDeliveryTest {
 		assertFalse(mail.subject.contains("91.5") || mail.text.contains("91.5"));
 		assertFalse(mail.subject.contains("disk:/private") || mail.text.contains("disk:/private"));
 		assertLog("warning", LogSeverity.Warning);
+	}
+
+	@Test
+	public void sendsEncryptedAndUnencryptedReportsToSeparateRecipientLists() throws Exception {
+		ResourceMonitorJob job = job("bothRecipientLists");
+		job.deliverNotification(configuration(List.of("ops@example.org"), List.of("admin@example.org")), pending());
+
+		assertEquals(1, mail.calls);
+		assertEquals("ops@example.org", mail.recipients);
+		assertTrue(mail.attachments[0].sign());
+		assertTrue(mail.attachments[0].encrypt());
+		assertEquals("A resource monitor report is attached.", mail.text);
+		assertEquals(1, mail.unencryptedCalls);
+		assertEquals("admin@example.org", mail.unencryptedRecipients);
+		assertEquals("A resource monitor report is attached.", mail.unencryptedText);
+		assertTrue(mail.unencryptedAttachments[0].sign());
+		assertFalse(mail.unencryptedAttachments[0].encrypt());
+		assertEquals(mail.attachments[0].attachment(), mail.unencryptedAttachments[0].attachment());
+	}
+
+	@Test
+	public void sendsUnencryptedOnlyWhenEncryptionAndSigningAreDisabled() throws Exception {
+		mail.encryptionEnabled = false;
+		mail.signingEnabled = false;
+		job("unencryptedOnly").deliverNotification(configuration(List.of(), List.of("admin@example.org")), pending());
+
+		assertEquals(0, mail.calls);
+		assertEquals(1, mail.unencryptedCalls);
+		assertEquals("admin@example.org", mail.unencryptedRecipients);
+		assertTrue(mail.unencryptedAttachments[0].sign());
+		assertFalse(mail.unencryptedAttachments[0].encrypt());
 	}
 
 	@Test
@@ -239,8 +271,18 @@ public class ResourceMonitorDeliveryTest {
 				assertTrue(expected.getMessage().contains("encryption and signing"));
 			}
 			assertEquals(0, mail.calls);
+			try {
+				job("disabledWithPlaintext").deliverNotification(
+						configuration(List.of("ops@example.org"), List.of("admin@example.org")), pending());
+				fail("Expected encrypted delivery to fail without falling back to plaintext");
+			} catch (IllegalStateException expected) {
+				assertTrue(expected.getMessage().contains("encryption and signing"));
+			}
+			assertEquals(0, mail.calls);
+			assertEquals(0, mail.unencryptedCalls);
 		}
 		assertNoReportLog("disabled");
+		assertNoReportLog("disabledWithPlaintext");
 	}
 
 	@Test
@@ -295,6 +337,11 @@ public class ResourceMonitorDeliveryTest {
 				80.0, Map.of(), 80.0, 80.0, 80.0, 80.0);
 	}
 
+	private static Configuration configuration(List<String> recipients, List<String> unencryptedRecipients) {
+		return new Configuration("host-monitor-1", NotificationMode.THRESHOLD, recipients, unencryptedRecipients,
+				Duration.ofMinutes(15), 80.0, Map.of(), 80.0, 80.0, 80.0, 80.0, false);
+	}
+
 	private static PendingNotification pending() {
 		Snapshot snapshot = new Snapshot(SAMPLED_AT, List.of(
 				new Metric("disk:/private", "percent", 91.5, 80.0, Status.BREACHED, 1000L, 85L, 75L, 915L),
@@ -331,10 +378,14 @@ public class ResourceMonitorDeliveryTest {
 		private boolean signingEnabled;
 		private boolean interruptOnSend;
 		private int calls;
+		private int unencryptedCalls;
 		private String recipients;
+		private String unencryptedRecipients;
+		private String unencryptedText;
 		private String subject;
 		private String text;
 		private MailAttachment[] attachments;
+		private MailAttachment[] unencryptedAttachments;
 
 		public CapturingMailHandler(ComponentContainer container, String name) {
 			super(container, name);
@@ -345,10 +396,14 @@ public class ResourceMonitorDeliveryTest {
 			this.signingEnabled = true;
 			this.interruptOnSend = false;
 			this.calls = 0;
+			this.unencryptedCalls = 0;
 			this.recipients = null;
+			this.unencryptedRecipients = null;
+			this.unencryptedText = null;
 			this.subject = null;
 			this.text = null;
 			this.attachments = null;
+			this.unencryptedAttachments = null;
 		}
 
 		@Override
@@ -364,13 +419,7 @@ public class ResourceMonitorDeliveryTest {
 		@Override
 		public void sendEncryptedMailWithAttachment(String recipients, String subject, String text,
 				MailAttachment... attachments) {
-			this.calls++;
-			this.recipients = recipients;
-			this.subject = subject;
-			this.text = text;
-			this.attachments = attachments;
-			if (this.interruptOnSend)
-				Thread.currentThread().interrupt();
+			throw unexpected();
 		}
 
 		@Override
@@ -396,7 +445,20 @@ public class ResourceMonitorDeliveryTest {
 		@Override
 		public void sendUnencryptedMailWithAttachment(String recipients, String subject, String text,
 				MailAttachment... attachments) {
-			throw unexpected();
+			if (Arrays.stream(attachments).allMatch(MailAttachment::encrypt)) {
+				this.calls++;
+				this.recipients = recipients;
+				this.subject = subject;
+				this.text = text;
+				this.attachments = attachments;
+			} else {
+				this.unencryptedCalls++;
+				this.unencryptedRecipients = recipients;
+				this.unencryptedText = text;
+				this.unencryptedAttachments = attachments;
+			}
+			if (this.interruptOnSend)
+				Thread.currentThread().interrupt();
 		}
 
 		@Override

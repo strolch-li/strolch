@@ -97,14 +97,16 @@ It reads its configuration and stores its state in the realm containing the job 
 
 Configure a `StrolchJob` resource as described above, with `className` set to `li.strolch.job.ResourceMonitorJob` and a
 recurring or CRON schedule. Add the following parameters to the resource's `parameters` bag. All are required except
-`diskThresholdOverrides` and `verbose`.
+`diskThresholdOverrides`, `verbose`, and `unencryptedRecipients`; `recipients` may be empty only when
+`unencryptedRecipients` has entries. Configure at least one recipient across the two lists.
 
 | Parameter Id | Type | Description |
 | :--- | :--- | :--- |
 | `monitorId` | `String` | Nonblank, stable identifier for this monitor. Keep it unchanged across reloads and restarts; use a distinct ID for each deployment sharing a realm. |
 | `notificationMode` | `String` | `ALWAYS` reports every run; `THRESHOLD` reports breaches, reminders, and recoveries. |
 | `verbose` | `Boolean` | Optional; defaults to `false`. When `true`, logs sampled metric status and the reason a transition, reminder, or report is or is not produced, plus pending retries and delivery/acknowledgement outcomes. |
-| `recipients` | `StringList` | At least one nonblank email recipient. |
+| `recipients` | `StringList` | Optional only when `unencryptedRecipients` is configured; receives the signed, encrypted report. |
+| `unencryptedRecipients` | `StringList` | Optional; receives the report in a separate unencrypted email. Do not include an address also listed in `recipients`. |
 | `reminderInterval` | `String` | Positive ISO-8601 duration, such as `PT1H`; required even in `ALWAYS` mode. |
 | `diskThresholdPercent` | `String` or number | Default disk utilization threshold. |
 | `diskThresholdOverrides` | `String` | Optional JSON object mapping exact filesystem root paths to numeric percentage thresholds, for example `{"/":90}`. Other roots use the default. |
@@ -135,6 +137,7 @@ logged, and measurement data is not placed in email headers or the plaintext mai
         <Parameter Id="monitorId" Name="Monitor ID" Type="String" Value="host-monitor-1"/>
         <Parameter Id="notificationMode" Name="Notification Mode" Type="String" Value="THRESHOLD"/>
         <Parameter Id="recipients" Name="Recipients" Type="StringList" Value="ops@example.com"/>
+        <Parameter Id="unencryptedRecipients" Name="Unencrypted Recipients" Type="StringList" Value="audit@example.com"/>
         <Parameter Id="reminderInterval" Name="Reminder Interval" Type="String" Value="PT1H"/>
         <Parameter Id="diskThresholdPercent" Name="Disk Threshold" Type="String" Value="80"/>
         <Parameter Id="diskThresholdOverrides" Name="Disk Overrides" Type="String" Value="{&quot;/&quot;:90}"/>
@@ -167,12 +170,17 @@ key are serialized within one JVM only; run a single active deployment per monit
 
 **Report Format and Delivery**
 
-Each report is recorded in `OperationsLog` with a generic message and sent as a signed, encrypted
-`resource-monitor.json.asc` attachment. Decrypt the OpenPGP attachment to obtain the `application/json` snapshot. The
-email content and attachment are encrypted, but the subject and standard mail metadata, including sender and recipients,
-remain visible; resource measurements must not be placed in the subject or plaintext wrapper. OS, JDK and application
-metadata are added when delivery occurs, so a retried report retains its original sampled metrics but describes the
-runtime that sends the retry.
+Each report is recorded in `OperationsLog` with a generic message. Recipients in `recipients` receive an email with a
+plain-text body (signed if signing is available) and a signed, encrypted `resource-monitor_<id>.json.asc` attachment;
+only the report attachment is encrypted, the mail body is not. Decrypt the attachment to obtain the `application/json`
+snapshot. Recipients in `unencryptedRecipients` receive a separate unencrypted email with an attachment that is signed
+if signing is available.
+The unencrypted report exposes all operational measurements to those recipients and to mail transport systems, so only
+use it for recipients and infrastructure trusted with the plaintext. Encrypted delivery fails closed if encryption or
+signing is unavailable; it never falls back to plaintext. The subject and standard mail metadata, including sender and
+recipients, remain visible for both types of email; resource measurements are not placed in the subject or mail wrapper.
+OS, JDK and application metadata are added when delivery occurs, so a retried report retains its original sampled metrics
+but describes the runtime that sends the retry.
 
 The versioned JSON snapshot has these root fields:
 
@@ -194,9 +202,11 @@ Each metric has a stable `key`, `unit` (`percent`), nullable `value`, numeric `t
 unavailable or inapplicable counters may be null. Disk keys include the root path as `disk:<path>`; other keys are
 `systemMemory`, `systemCpu`, `jvmHeap`, and `processCpu`.
 
-Before enabling delivery, configure a working SMTP `MailHandler`, valid recipients, signing key and password, and public
-encryption keys for all intended recipients; see [Mail Handler](mail.md). Verify that recipients can decrypt the reports.
-Encryption must be enabled and delivery must fail closed rather than fall back to plaintext.
+Before enabling delivery, configure a working SMTP `MailHandler`, valid recipients and signing key/password; configure
+public encryption keys for each address in `recipients` and verify that those recipients can decrypt reports. See
+[Mail Handler](mail.md). When both lists are configured, the encrypted email is sent first; if a later send fails, the
+pending report is retried and an earlier email may be delivered again. Delivery is at least once, not exactly once, across
+both recipient lists.
 
 **Sampling Limits**
 

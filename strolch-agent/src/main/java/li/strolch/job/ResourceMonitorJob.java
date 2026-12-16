@@ -158,8 +158,13 @@ public class ResourceMonitorJob extends StrolchJob {
 			throw new InterruptedException("Resource monitor delivery interrupted");
 
 		String recipients = validateRecipients(configuration.recipients());
+		String unencryptedRecipients = validateRecipients(configuration.unencryptedRecipients());
+		if (recipients == null && unencryptedRecipients == null)
+			throw new IllegalArgumentException("Resource monitor requires recipients");
+
 		MailHandler mail = getComponent(MailHandler.class);
-		if (!(mail instanceof SimulatedMailHandler) && (!mail.isEncryptionEnabled() || !mail.isSigningEnabled()))
+		if (recipients != null && !(mail instanceof SimulatedMailHandler) &&
+				(!mail.isEncryptionEnabled() || !mail.isSigningEnabled()))
 			throw new IllegalStateException("Resource monitor requires mail encryption and signing");
 
 		getComponent(OperationsLog.class).addMessage(createLogMessage(isWarning(pending)));
@@ -169,13 +174,25 @@ public class ResourceMonitorJob extends StrolchJob {
 		report.add("jdk", jdkMetadata());
 		addApplicationMetadata(report);
 
-		mail.sendEncryptedMailWithAttachment(recipients, "Resource monitor report",
-				"A resource monitor report is attached.",
-				new MailAttachment(report.toString(), "resource-monitor_" + getUniqueId() + ".json", "application/json",
-						true, true));
+		sendReport(mail, configuration, report.toString());
 
 		if (Thread.currentThread().isInterrupted())
 			throw new InterruptedException("Resource monitor delivery interrupted");
+	}
+
+	void sendReport(MailHandler mail, Configuration configuration, String reportJson) {
+		String recipients = validateRecipients(configuration.recipients());
+		String unencryptedRecipients = validateRecipients(configuration.unencryptedRecipients());
+		String attachmentName = "resource-monitor_" + getUniqueId() + ".json";
+		// only the report attachment is encrypted, the mail body remains plain text
+		if (recipients != null)
+			mail.sendUnencryptedMailWithAttachment(recipients, "Resource monitor report",
+					"A resource monitor report is attached.",
+					new MailAttachment(reportJson, attachmentName, "application/json", true, true));
+		if (unencryptedRecipients != null)
+			mail.sendUnencryptedMailWithAttachment(unencryptedRecipients, "Resource monitor report",
+					"A resource monitor report is attached.",
+					new MailAttachment(reportJson, attachmentName, "application/json", true, false));
 	}
 
 	@NotNull
@@ -229,7 +246,7 @@ public class ResourceMonitorJob extends StrolchJob {
 
 	private static String validateRecipients(List<String> recipients) {
 		if (recipients == null || recipients.isEmpty())
-			throw new IllegalArgumentException("Resource monitor requires recipients");
+			return null;
 		try {
 			for (String recipient : recipients) {
 				if (recipient == null || recipient.isBlank())
@@ -262,6 +279,7 @@ public class ResourceMonitorJob extends StrolchJob {
 	}
 
 	record Configuration(String monitorId, NotificationMode notificationMode, List<String> recipients,
+						 List<String> unencryptedRecipients,
 						 Duration reminderInterval, double diskThresholdPercent,
 						 Map<String, Double> diskThresholdOverrides, double systemMemoryThresholdPercent,
 						 double systemCpuThresholdPercent, double jvmHeapThresholdPercent,
@@ -271,9 +289,18 @@ public class ResourceMonitorJob extends StrolchJob {
 				Duration reminderInterval, double diskThresholdPercent, Map<String, Double> diskThresholdOverrides,
 				double systemMemoryThresholdPercent, double systemCpuThresholdPercent, double jvmHeapThresholdPercent,
 				double processCpuThresholdPercent) {
-			this(monitorId, notificationMode, recipients, reminderInterval, diskThresholdPercent,
+			this(monitorId, notificationMode, recipients, List.of(), reminderInterval, diskThresholdPercent,
 					diskThresholdOverrides, systemMemoryThresholdPercent, systemCpuThresholdPercent,
 					jvmHeapThresholdPercent, processCpuThresholdPercent, false);
+		}
+
+		Configuration(String monitorId, NotificationMode notificationMode, List<String> recipients,
+				Duration reminderInterval, double diskThresholdPercent, Map<String, Double> diskThresholdOverrides,
+				double systemMemoryThresholdPercent, double systemCpuThresholdPercent, double jvmHeapThresholdPercent,
+				double processCpuThresholdPercent, boolean verbose) {
+			this(monitorId, notificationMode, recipients, List.of(), reminderInterval, diskThresholdPercent,
+					diskThresholdOverrides, systemMemoryThresholdPercent, systemCpuThresholdPercent,
+					jvmHeapThresholdPercent, processCpuThresholdPercent, verbose);
 		}
 
 		static Configuration from(Resource job) {
@@ -286,14 +313,17 @@ public class ResourceMonitorJob extends StrolchJob {
 				throw new IllegalArgumentException("notificationMode must be ALWAYS or THRESHOLD", e);
 			}
 
-			List<String> recipients = new ArrayList<>();
-			for (String recipient : job.getStringList("recipients")) {
-				if (recipient == null || recipient.isBlank())
-					throw new IllegalArgumentException("recipients must not contain blank values");
-				recipients.add(recipient.trim());
+			List<String> recipients = parseRecipients(job, "recipients");
+			List<String> unencryptedRecipients = parseRecipients(job, "unencryptedRecipients");
+			if (recipients.isEmpty() && unencryptedRecipients.isEmpty())
+				throw new IllegalArgumentException("recipients or unencryptedRecipients must contain at least one recipient");
+			Set<String> encryptedAddresses = new HashSet<>();
+			for (String recipient : recipients)
+				encryptedAddresses.add(recipient.toLowerCase(Locale.ROOT));
+			for (String recipient : unencryptedRecipients) {
+				if (encryptedAddresses.contains(recipient.toLowerCase(Locale.ROOT)))
+					throw new IllegalArgumentException("A recipient must not be configured in both recipient lists");
 			}
-			if (recipients.isEmpty())
-				throw new IllegalArgumentException("recipients must contain at least one recipient");
 
 			Duration reminderInterval;
 			try {
@@ -305,10 +335,24 @@ public class ResourceMonitorJob extends StrolchJob {
 				throw new IllegalArgumentException("reminderInterval must be positive");
 
 			Map<String, Double> overrides = parseDiskOverrides(job);
-			return new Configuration(monitorId, notificationMode, List.copyOf(recipients), reminderInterval,
+			return new Configuration(monitorId, notificationMode, List.copyOf(recipients),
+					List.copyOf(unencryptedRecipients), reminderInterval,
 					percentage(job, "diskThresholdPercent"), overrides, percentage(job, "systemMemoryThresholdPercent"),
 					percentage(job, "systemCpuThresholdPercent"), percentage(job, "jvmHeapThresholdPercent"),
 					percentage(job, "processCpuThresholdPercent"), job.hasParameter("verbose") && job.is("verbose"));
+		}
+
+		private static List<String> parseRecipients(Resource job, String parameterName) {
+			if (!job.hasParameter(parameterName))
+				return List.of();
+
+			List<String> recipients = new ArrayList<>();
+			for (String recipient : job.getStringList(parameterName)) {
+				if (recipient == null || recipient.isBlank())
+					throw new IllegalArgumentException(parameterName + " must not contain blank values");
+				recipients.add(recipient.trim());
+			}
+			return recipients;
 		}
 
 		double diskThresholdFor(String rootPath) {
