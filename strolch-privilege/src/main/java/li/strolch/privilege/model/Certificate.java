@@ -42,6 +42,7 @@ public final class Certificate implements Comparable<Certificate> {
 	private final Usage usage;
 	private final String sessionId;
 	private final String userId;
+	private final long authorizationVersion;
 	private final String username;
 	private final String firstname;
 	private final String lastname;
@@ -88,6 +89,14 @@ public final class Certificate implements Comparable<Certificate> {
 			UserState userState, PasswordCrypt authTokenCrypt, String authToken, String source, ZonedDateTime loginTime,
 			boolean keepAlive, Locale locale, Set<String> userGroups, Set<String> userRoles,
 			Map<String, String> properties) {
+		this(usage, sessionId, userId, username, firstName, lastName, userState, authTokenCrypt, authToken, source,
+				loginTime, keepAlive, locale, userGroups, userRoles, properties, 0);
+	}
+
+	public Certificate(Usage usage, String sessionId, String userId, String username, String firstName, String lastName,
+			UserState userState, PasswordCrypt authTokenCrypt, String authToken, String source, ZonedDateTime loginTime,
+			boolean keepAlive, Locale locale, Set<String> userGroups, Set<String> userRoles,
+			Map<String, String> properties, long authorizationVersion) {
 
 		DBC.PRE.assertNotEmpty("sessionId must not be empty", sessionId);
 		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
@@ -100,6 +109,9 @@ public final class Certificate implements Comparable<Certificate> {
 		this.usage = usage;
 		this.sessionId = sessionId;
 		this.userId = userId;
+		if (authorizationVersion < 0)
+			throw new IllegalArgumentException("authorizationVersion must not be negative");
+		this.authorizationVersion = authorizationVersion;
 		this.username = username;
 		this.firstname = firstName;
 		this.lastname = lastName;
@@ -284,6 +296,10 @@ public final class Certificate implements Comparable<Certificate> {
 
 	public String getUserId() {
 		return this.userId;
+	}
+
+	public long getAuthorizationVersion() {
+		return this.authorizationVersion;
 	}
 
 	public String getFirstname() {
