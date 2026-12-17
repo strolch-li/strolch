@@ -75,7 +75,13 @@ public class ClearTempPathJob extends StrolchJob {
 				logger.info("Processing prefix {}...", prefixDir.getName());
 				Duration retention = runtimeConfiguration.getTempRetention(prefixDir.getName());
 				int keep = runtimeConfiguration.getTempRetentionKeep(prefixDir.getName());
-				clearOldFiles(prefixDir, retention, keep, verbose, deleteEnabled, stats);
+				Stats prefixStats = new Stats();
+				clearOldFiles(prefixDir, retention, keep, verbose, deleteEnabled, prefixStats);
+				logStats(logger, prefixDir, prefixStats, deleteEnabled);
+				stats.deletedFiles += prefixStats.deletedFiles;
+				stats.deletedDirs += prefixStats.deletedDirs;
+				stats.failedDeletions += prefixStats.failedDeletions;
+				stats.deletedBytes += prefixStats.deletedBytes;
 			}
 		}
 
@@ -173,7 +179,6 @@ public class ClearTempPathJob extends StrolchJob {
 			} else {
 				stats.deletedFiles++;
 				stats.deletedBytes += fileSize;
-				logger.info("Would delete old temp file {}", file.getAbsolutePath());
 			}
 		}
 	}
@@ -189,7 +194,6 @@ public class ClearTempPathJob extends StrolchJob {
 				}
 			} else {
 				stats.deletedDirs++;
-				logger.info("Would delete empty temp directory {}", dir.getAbsolutePath());
 			}
 		}
 	}

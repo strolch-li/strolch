@@ -26,7 +26,7 @@ Optionally, you can specify a minimum number of files to keep for a prefix, rega
 ### Simulation Mode
 By default, the job runs in simulation mode and only logs what would be deleted. Deletion must be explicitly enabled.
 - **Property**: `temp.retention.delete.enabled`
-- **Behavior**: If `true`, files are actually deleted. If `false` (default), the job only logs which files and directories would be deleted.
+- **Behavior**: If `true`, files are actually deleted. If `false` (default), the job logs cleanup summaries per prefix or configured temp path rather than logging each file and directory individually.
 
 ### Arbitrary Temporary Paths (`ClearAdditionalTempPathsJob`)
 In addition to the standard agent temporary path, arbitrary external temporary paths can be configured for cleanup.
