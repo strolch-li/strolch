@@ -295,6 +295,85 @@ public class ClearAdditionalTempPathsJobTest {
 	}
 
 	@Test
+	public void shouldLogSimulationSummaryForEachPrefixAndRootFiles() throws Exception {
+		try (RuntimeMock runtimeMock = new RuntimeMock(targetPath.getAbsolutePath(),
+				"src/test/resources/minimaltest").mockRuntime()) {
+			runtimeMock.startContainer();
+			StrolchAgent agent = runtimeMock.getAgent();
+			Map<String, String> properties = agent.getRuntimeConfiguration().getAsMap();
+			properties.put(PROP_TEMP_RETENTION_DELETE_ENABLED, "false");
+			properties.put(PROP_TEMP_RETENTION_DEFAULT, "P7D");
+			agent.getRuntimeConfiguration().updateProperties(properties);
+
+			File tempPath = agent.getRuntimeConfiguration().getTempPath();
+			File firstPrefix = new File(tempPath, "first_prefix");
+			File secondPrefix = new File(tempPath, "second_prefix");
+			File emptyDirectory = new File(firstPrefix, "empty");
+			assertTrue(emptyDirectory.mkdirs());
+			assertTrue(secondPrefix.mkdir());
+			File oldPrefixFile = createOldFile(firstPrefix, "old-prefix.txt", 100, 2048);
+			File oldRootFile = createOldFile(tempPath, "old-root.txt", 100, 1024);
+
+			try (LogCapture logs = new LogCapture(ClearTempPathJob.class)) {
+				new ClearTempPathJob(agent, "test", "test", JobMode.Manual).execute(null);
+
+				List<String> messages = logs.messages();
+				assertTrue(messages.stream().anyMatch(message -> message.contains(
+						"would have cleared 1 files") && message.contains(firstPrefix.getAbsolutePath()) &&
+						message.contains("1 empty directories")));
+				assertTrue(messages.stream().anyMatch(message -> message.contains(
+						"No old data to clear in temp path " + secondPrefix.getAbsolutePath())));
+				assertTrue(messages.stream().anyMatch(message -> message.contains(
+						"would have cleared 2 files") && message.contains(tempPath.getAbsolutePath()) &&
+						message.contains("1 empty directories")));
+				assertNoPerItemRemovalMessages(messages);
+			}
+
+			assertTrue("Prefix file should remain in simulation mode", oldPrefixFile.exists());
+			assertTrue("Root file should remain in simulation mode", oldRootFile.exists());
+			assertTrue("Empty directory should remain in simulation mode", emptyDirectory.exists());
+		}
+	}
+
+	@Test
+	public void shouldLogSimulationSummaryForAdditionalTempPaths() throws Exception {
+		try (RuntimeMock runtimeMock = new RuntimeMock(targetPath.getAbsolutePath(),
+				"src/test/resources/minimaltest").mockRuntime()) {
+			runtimeMock.startContainer();
+			StrolchAgent agent = runtimeMock.getAgent();
+			File customTempPath = new File(targetPath, "custom_temp");
+			File emptyDirectory = new File(customTempPath, "empty");
+			assertTrue(emptyDirectory.mkdirs());
+			File oldFile = createOldFile(customTempPath, "old.txt", 100, 2048);
+
+			Map<String, String> properties = agent.getRuntimeConfiguration().getAsMap();
+			properties.put(PROP_TEMP_RETENTION_DELETE_ENABLED, "false");
+			properties.put(PROP_CLEAR_TEMP_PATH_IDS, "custom");
+			properties.put(PROP_CLEAR_TEMP_PATH_PREFIX + "custom.path", customTempPath.getAbsolutePath());
+			properties.put(PROP_CLEAR_TEMP_PATH_PREFIX + "custom.retention", "P7D");
+			agent.getRuntimeConfiguration().updateProperties(properties);
+
+			try (LogCapture logs = new LogCapture(ClearAdditionalTempPathsJob.class)) {
+				new ClearAdditionalTempPathsJob(agent, "test", "test", JobMode.Manual).execute(null);
+
+				List<String> messages = logs.messages();
+				assertTrue(messages.stream().anyMatch(message -> message.contains(
+						"would have cleared 1 files") && message.contains(customTempPath.getAbsolutePath()) &&
+						message.contains("1 empty directories")));
+				assertNoPerItemRemovalMessages(messages);
+			}
+
+			assertTrue("File should remain in simulation mode", oldFile.exists());
+			assertTrue("Empty directory should remain in simulation mode", emptyDirectory.exists());
+		}
+	}
+
+	private static void assertNoPerItemRemovalMessages(List<String> messages) {
+		assertFalse(messages.stream().anyMatch(message -> message.contains("Would delete old temp file")));
+		assertFalse(messages.stream().anyMatch(message -> message.contains("Would delete empty temp directory")));
+	}
+
+	@Test
 	public void shouldClearArbitraryTempPaths() throws Exception {
 		try (RuntimeMock runtimeMock = new RuntimeMock(targetPath.getAbsolutePath(),
 				"src/test/resources/minimaltest").mockRuntime()) {
