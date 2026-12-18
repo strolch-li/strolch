@@ -19,11 +19,14 @@ import li.strolch.privilege.base.PrivilegeException;
 import li.strolch.privilege.helper.XmlConstants;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.Group;
+import li.strolch.privilege.model.UserState;
+import li.strolch.privilege.model.internal.ExternalIdentity;
 import li.strolch.privilege.model.internal.PersonalAccessToken;
 import li.strolch.privilege.model.internal.Role;
 import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.xml.*;
 import li.strolch.privilege.xml.CertificateStubsSaxReader.CertificateStub;
+import li.strolch.utils.ThrowingConsumer;
 import li.strolch.utils.dbc.DBC;
 import li.strolch.utils.helper.XmlHelper;
 import org.slf4j.Logger;
@@ -32,11 +35,13 @@ import org.slf4j.LoggerFactory;
 import javax.xml.stream.XMLStreamException;
 import java.io.File;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.ZonedDateTime;
-import java.util.Iterator;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
@@ -82,6 +87,12 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	private boolean caseInsensitiveUsername;
 	private boolean persistSessions;
+	private boolean externalIdentitiesEnabled;
+	private volatile boolean externalIdentityStorageFailed;
+	private final List<XmlPersistenceSupport.StoreLock> storeLocks;
+	private boolean closed;
+	private FileChannel externalIdentityLockChannel;
+	private FileLock externalIdentityLock;
 
 	public XmlPersistenceHandler() {
 		this.roles = new ConcurrentHashMap<>();
@@ -90,6 +101,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		this.usersById = new ConcurrentHashMap<>();
 		this.tokens = new ConcurrentHashMap<>();
 		this.sessions = new ConcurrentHashMap<>();
+		this.storeLocks = new ArrayList<>();
 	}
 
 	@Override
@@ -99,6 +111,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public List<User> getAllUsers() {
+		assertStoreOpen();
 		synchronized (this.usersByUsername) {
 			return new LinkedList<>(this.usersByUsername.values());
 		}
@@ -106,6 +119,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public List<Group> getAllGroups() {
+		assertStoreOpen();
 		synchronized (this.groups) {
 			return new LinkedList<>(this.groups.values());
 		}
@@ -113,6 +127,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public List<Role> getAllRoles() {
+		assertStoreOpen();
 		synchronized (this.roles) {
 			return new LinkedList<>(this.roles.values());
 		}
@@ -120,6 +135,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public List<PersonalAccessToken> getAllAccessTokens() {
+		assertStoreOpen();
 		synchronized (this.tokens) {
 			return new LinkedList<>(this.tokens.values());
 		}
@@ -127,31 +143,37 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public boolean hasUser(String username) {
+		assertStoreOpen();
 		return this.usersByUsername.containsKey(evaluateUsername(username));
 	}
 
 	@Override
 	public User getUser(String username) {
+		assertStoreOpen();
 		return this.usersByUsername.get(evaluateUsername(username));
 	}
 
 	@Override
 	public User getUserById(String userId) {
+		assertStoreOpen();
 		return this.usersById.get(userId);
 	}
 
 	@Override
 	public Group getGroup(String groupName) {
+		assertStoreOpen();
 		return this.groups.get(groupName);
 	}
 
 	@Override
 	public Role getRole(String roleName) {
+		assertStoreOpen();
 		return this.roles.get(roleName);
 	}
 
 	@Override
 	public synchronized User removeUserById(String userId) {
+		assertStoreOpen();
 		User user = this.usersById.remove(userId);
 		if (user != null) {
 			this.usersByUsername.remove(evaluateUsername(user.getUsername()));
@@ -162,6 +184,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public Group removeGroup(String groupName) {
+		assertStoreOpen();
 		synchronized (this.groups) {
 			Group group = this.groups.remove(groupName);
 			if (group != null)
@@ -172,6 +195,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public Role removeRole(String roleName) {
+		assertStoreOpen();
 		synchronized (this.roles) {
 			Role role = this.roles.remove(roleName);
 			if (role != null)
@@ -182,7 +206,11 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public synchronized void addUser(User user) {
-		DBC.PRE.assertNotEmpty(() -> "userId must not be empty for user " + user.username(), user.userId());
+		assertStoreOpen();
+		if (user.getExternalIdentity() != null)
+			throw new UnsupportedOperationException(
+					"External identities must be created with createOrResolveExternalIdentity");
+		DBC.PRE.assertNotEmpty("userId must not be empty for user " + user.username(), user.userId());
 		String username = evaluateUsername(user.getUsername());
 		if (this.usersByUsername.containsKey(username))
 			throw new IllegalStateException(format("The user with username {0} already exists!", user.getUsername()));
@@ -195,7 +223,8 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public synchronized void replaceUser(User user) {
-		DBC.PRE.assertNotEmpty(() -> "userId must not be empty for user " + user.username(), user.userId());
+		assertStoreOpen();
+		DBC.PRE.assertNotEmpty("userId must not be empty for user " + user.username(), user.userId());
 		String username = evaluateUsername(user.getUsername());
 		if (!this.usersByUsername.containsKey(username))
 			throw new IllegalStateException(
@@ -203,22 +232,35 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		if (!this.usersById.containsKey(user.getUserId()))
 			throw new IllegalStateException(
 					format("The user with user ID {0} can not be replaced as it does not exist!", user.getUserId()));
-		User existingUser = this.usersByUsername.put(username, user);
-		if (existingUser != null && !existingUser.getUserId().equals(user.getUserId()))
+		User existingUser = this.usersByUsername.get(username);
+		if (!existingUser.getUserId().equals(user.getUserId()))
 			throw new IllegalStateException(
 					format("Existing user ID {0} differs from new user ID {1}. User ID change is not possible!",
 							existingUser.getUserId(), user.getUserId()));
+		if (!Objects.equals(existingUser.getExternalIdentity(), user.getExternalIdentity()))
+			throw new IllegalArgumentException(
+					"External identity bindings and controls must use the dedicated update API");
+		if (existingUser.getExternalIdentity() != null && hasAuthorizationChanges(existingUser, user))
+			user = user.withAuthorizationVersion(existingUser.getAuthorizationVersion() + 1);
+		this.usersByUsername.put(username, user);
 		this.usersById.put(user.getUserId(), user);
 		this.usersDirty = true;
 	}
 
 	@Override
 	public synchronized boolean updateUserState(User user) {
+		assertStoreOpen();
 		DBC.PRE.assertNotNull("user may not be null", user);
-		DBC.PRE.assertNotEmpty(() -> "userId must not be empty for user " + user.username(), user.userId());
+		DBC.PRE.assertNotEmpty("userId must not be empty for user " + user.username(), user.userId());
 		String username = evaluateUsername(user.getUsername());
-		if (!this.usersByUsername.containsKey(username) || !this.usersById.containsKey(user.getUserId()))
+		User existingUser = this.usersByUsername.get(username);
+		if (existingUser == null || !existingUser.getUserId().equals(user.getUserId()))
 			return false;
+		if (!Objects.equals(existingUser.getExternalIdentity(), user.getExternalIdentity()))
+			throw new IllegalArgumentException(
+					"External identity bindings and controls must use the dedicated update API");
+		if (existingUser.getExternalIdentity() != null && hasAuthorizationChanges(existingUser, user))
+			user = user.withAuthorizationVersion(existingUser.getAuthorizationVersion() + 1);
 		this.usersByUsername.put(username, user);
 		this.usersById.put(user.getUserId(), user);
 		this.usersDirty = true;
@@ -226,7 +268,142 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
+	public synchronized User createOrResolveExternalIdentity(User candidate) {
+		assertStoreOpen();
+		assertExternalIdentitiesEnabled();
+		DBC.PRE.assertNotNull("candidate must not be null", candidate);
+		ExternalIdentity identity = candidate.getExternalIdentity();
+		DBC.PRE.assertNotNull("candidate must have an external identity", identity);
+		ExternalIdentityPersistenceSupport.validateNewCandidate(candidate);
+
+		User existingIdentity = ExternalIdentityPersistenceSupport.findIdentity(this.usersById.values(),
+				identity.issuer(), identity.subject());
+		if (existingIdentity != null) {
+			if (existingIdentity.getUserState() != UserState.REMOTE || existingIdentity.getExternalIdentity().blocked())
+				throw new IllegalStateException("The external identity is disabled or blocked");
+			return existingIdentity;
+		}
+
+		String username = evaluateUsername(candidate.getUsername());
+		if (this.usersByUsername.containsKey(username))
+			throw new IllegalStateException("The external identity username is already assigned");
+
+		String userId = UUID.randomUUID().toString();
+		User created = candidate.withUserId(userId);
+		if (this.usersById.containsKey(userId))
+			throw new IllegalStateException("Generated external identity user ID already exists");
+
+		this.usersByUsername.put(username, created);
+		this.usersById.put(userId, created);
+		this.usersDirty = true;
+		try {
+			writeUsersFile();
+			return created;
+		} catch (RuntimeException e) {
+			this.usersByUsername.remove(username, created);
+			this.usersById.remove(userId, created);
+			this.usersDirty = true;
+			throw e;
+		}
+	}
+
+	@Override
+	public synchronized User updateExternalIdentity(String userId, ExternalIdentity externalIdentity) {
+		assertStoreOpen();
+		assertExternalIdentitiesEnabled();
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		DBC.PRE.assertNotNull("externalIdentity must not be null", externalIdentity);
+
+		User existing = this.usersById.get(userId);
+		if (existing == null || existing.getExternalIdentity() == null || !existing
+				.getExternalIdentity()
+				.hasSameBinding(externalIdentity))
+			throw new IllegalArgumentException("External identity binding does not match the stored user");
+		if (existing.getUserState() != UserState.REMOTE)
+			throw new IllegalStateException("External identity user is not in REMOTE state");
+		externalIdentity = externalIdentity.withMappedRoles(existing.getExternalIdentity().mappedRoles());
+
+		if (existing.getExternalIdentity().equals(externalIdentity)) {
+			ExternalIdentityPersistenceSupport.withEffectiveRoles(existing, externalIdentity, this.roles,
+					this.roles::containsKey, false);
+			return existing;
+		}
+
+		User updated = ExternalIdentityPersistenceSupport.withEffectiveRoles(existing, externalIdentity, this.roles,
+				this.roles::containsKey, true);
+		this.usersByUsername.put(evaluateUsername(existing.getUsername()), updated);
+		this.usersById.put(userId, updated);
+		this.usersDirty = true;
+		try {
+			writeUsersFile();
+			return updated;
+		} catch (RuntimeException e) {
+			this.usersByUsername.put(evaluateUsername(existing.getUsername()), existing);
+			this.usersById.put(userId, existing);
+			this.usersDirty = true;
+			throw e;
+		}
+	}
+
+	@Override
+	public synchronized User applyExternalIdentityRoles(String userId, Set<String> mappedRoles) {
+		assertStoreOpen();
+		assertExternalIdentitiesEnabled();
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		DBC.PRE.assertNotNull("mappedRoles must not be null", mappedRoles);
+
+		User existing = this.usersById.get(userId);
+		if (existing == null || existing.getExternalIdentity() == null)
+			throw new IllegalArgumentException("The user is not a linked external identity");
+		if (existing.getUserState() != UserState.REMOTE)
+			throw new IllegalStateException("External identity user is not in REMOTE state");
+
+		ExternalIdentity identity = existing.getExternalIdentity().withMappedRoles(mappedRoles);
+		User updated = ExternalIdentityPersistenceSupport.withEffectiveRoles(existing, identity, this.roles,
+				this.roles::containsKey, false);
+		if (existing.getRoles().equals(updated.getRoles()) && existing.getExternalIdentity().equals(identity))
+			return existing;
+
+		this.usersByUsername.put(evaluateUsername(existing.getUsername()), updated);
+		this.usersById.put(userId, updated);
+		this.usersDirty = true;
+		try {
+			writeUsersFile();
+			return updated;
+		} catch (RuntimeException e) {
+			this.usersByUsername.put(evaluateUsername(existing.getUsername()), existing);
+			this.usersById.put(userId, existing);
+			this.usersDirty = true;
+			throw e;
+		}
+	}
+
+	private boolean hasAuthorizationChanges(User existing, User replacement) {
+		return existing.getUserState() != replacement.getUserState() || !existing
+				.getRoles()
+				.equals(replacement.getRoles()) || !existing.getGroups().equals(replacement.getGroups());
+	}
+
+	private void assertExternalIdentitiesEnabled() {
+		assertStoreOpen();
+		if (!this.externalIdentitiesEnabled
+				|| this.externalIdentityLock == null
+				|| !this.externalIdentityLock.isValid())
+			throw new UnsupportedOperationException(
+					"External identities require exclusive XML-store mode via " + PARAM_EXTERNAL_IDENTITIES_ENABLED);
+	}
+
+	private void assertStoreOpen() {
+		if (this.closed || this.storeLocks.stream().anyMatch(storeLock -> !storeLock.lock().isValid()))
+			throw new IllegalStateException("The XML persistence store is not open or its lock is no longer valid");
+		if (this.externalIdentitiesEnabled && this.externalIdentityStorageFailed)
+			throw new IllegalStateException(
+					"External-identity XML persistence is unavailable after an uncertain user-file write");
+	}
+
+	@Override
 	public void addGroup(Group group) {
+		assertStoreOpen();
 		synchronized (this.groups) {
 			if (this.groups.containsKey(group.name()))
 				throw new IllegalStateException(format("The group {0} already exists!", group.name()));
@@ -237,6 +414,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public void replaceGroup(Group group) {
+		assertStoreOpen();
 		synchronized (this.groups) {
 			if (!this.groups.containsKey(group.name()))
 				throw new IllegalStateException(
@@ -248,6 +426,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public void addRole(Role role) {
+		assertStoreOpen();
 		synchronized (this.roles) {
 			if (this.roles.containsKey(role.getName()))
 				throw new IllegalStateException(format("The role {0} already exists!", role.getName()));
@@ -258,6 +437,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public void replaceRole(Role role) {
+		assertStoreOpen();
 		synchronized (this.roles) {
 			if (!this.roles.containsKey(role.getName()))
 				throw new IllegalStateException(
@@ -269,11 +449,13 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public PersonalAccessToken getAccessToken(String tokenId) {
+		assertStoreOpen();
 		return this.tokens.get(tokenId);
 	}
 
 	@Override
 	public void addAccessToken(PersonalAccessToken accessToken) {
+		assertStoreOpen();
 		synchronized (this.tokens) {
 			if (this.tokens.containsKey(accessToken.tokenId()))
 				throw new IllegalStateException(format("The access token {0} already exists!", accessToken.tokenId()));
@@ -284,6 +466,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public PersonalAccessToken removeAccessToken(String tokenId) {
+		assertStoreOpen();
 		synchronized (this.tokens) {
 			PersonalAccessToken token = this.tokens.remove(tokenId);
 			if (token != null)
@@ -294,9 +477,10 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public boolean updateAccessTokenLastUsed(String tokenId, ZonedDateTime lastUsed) {
+		assertStoreOpen();
 		synchronized (this.tokens) {
 			PersonalAccessToken updated = this.tokens.computeIfPresent(tokenId,
-					(id, token) -> token.withLastUsed(lastUsed));
+					(_, token) -> token.withLastUsed(lastUsed));
 			if (updated != null) {
 				this.tokensDirty = true;
 				return true;
@@ -307,6 +491,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public List<PersonalAccessToken> getAccessTokensForUser(String username) {
+		assertStoreOpen();
 		synchronized (this.tokens) {
 			return this.tokens.values().stream().filter(t -> t.username().equals(username)).toList();
 		}
@@ -314,6 +499,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public List<CertificateStub> getAllSessions() {
+		assertStoreOpen();
 		if (!this.persistSessions)
 			return List.of();
 		synchronized (this.sessions) {
@@ -323,16 +509,16 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public void addSession(Certificate certificate) {
-		if (!this.persistSessions)
-			return;
-		synchronized (this.sessions) {
-			this.sessions.put(certificate.getSessionId(), new CertificateStub(certificate));
-			this.sessionsDirty = true;
-		}
+		upsertSession(certificate);
 	}
 
 	@Override
 	public void updateSession(Certificate certificate) {
+		upsertSession(certificate);
+	}
+
+	private void upsertSession(Certificate certificate) {
+		assertStoreOpen();
 		if (!this.persistSessions)
 			return;
 		synchronized (this.sessions) {
@@ -343,6 +529,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 	@Override
 	public void removeSession(String sessionId) {
+		assertStoreOpen();
 		if (!this.persistSessions)
 			return;
 		synchronized (this.sessions) {
@@ -364,6 +551,8 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 	 */
 	@Override
 	public void initialize(Map<String, String> paramsMap) {
+		if (this.closed || !this.storeLocks.isEmpty())
+			throw new IllegalStateException("An XML persistence handler can only be initialized once");
 		this.parameterMap = Map.copyOf(paramsMap);
 		this.verbose = parseBoolean(paramsMap.getOrDefault(PARAM_VERBOSE, "false"));
 
@@ -393,8 +582,95 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 				this.parameterMap.getOrDefault(PARAM_CASE_INSENSITIVE_USERNAME, "true"));
 		this.persistSessions = parseBoolean(
 				this.parameterMap.getOrDefault(PARAM_PERSIST_SESSIONS, PARAM_PERSIST_SESSIONS_DEF));
+		this.externalIdentitiesEnabled = parseBoolean(
+				this.parameterMap.getOrDefault(PARAM_EXTERNAL_IDENTITIES_ENABLED, "false"));
+		try {
+			acquireStoreLocks();
+			File externalIdentityLockFile = externalIdentityLockFile();
+			if (!this.externalIdentitiesEnabled && externalIdentityLockFile.exists())
+				throw new PrivilegeException("This XML store is reserved for external identities; enable "
+						+ PARAM_EXTERNAL_IDENTITIES_ENABLED
+						+ " to use it");
+			if (this.externalIdentitiesEnabled)
+				acquireExternalIdentityLock();
+			reload();
+		} catch (RuntimeException e) {
+			close();
+			throw e;
+		}
+	}
 
-		reload();
+	private void acquireStoreLocks() {
+		Set<Path> lockPaths = new TreeSet<>((left, right) -> left.toString().compareTo(right.toString()));
+		for (File dataFile : List.of(this.usersPath, this.groupsPath, this.rolesPath, this.tokensPath,
+				this.sessionsPath)) {
+			Path dataPath;
+			try {
+				dataPath = dataFile.getCanonicalFile().toPath();
+			} catch (IOException e) {
+				throw new PrivilegeException("Could not acquire the XML persistence store lock", e);
+			}
+			lockPaths.add(Path.of(dataPath + ".strolch-store.lock"));
+		}
+		XmlPersistenceSupport.acquireLocks(lockPaths, lockPath -> {
+					Files.createDirectories(lockPath.getParent());
+					return FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+				}, this.storeLocks::add, "Another process already owns an XML persistence store file",
+				"Another handler already owns an XML persistence store file",
+				"Could not acquire the XML persistence store lock");
+	}
+
+	private void acquireExternalIdentityLock() {
+		File lockFile = externalIdentityLockFile();
+		XmlPersistenceSupport.acquireLocks(List.of(lockFile.toPath()),
+				path -> FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.WRITE), lock -> {
+					this.externalIdentityLockChannel = lock.channel();
+					this.externalIdentityLock = lock.lock();
+				}, "Another process already owns the external identity XML store",
+				"Another handler already owns the external identity XML store",
+				"Could not acquire the external identity XML store lock");
+	}
+
+	private File externalIdentityLockFile() {
+		return new File(this.usersPath.getAbsolutePath() + ".external-identities.lock");
+	}
+
+	@Override
+	public synchronized void close() {
+		if (this.closed)
+			return;
+		this.closed = true;
+		try {
+			if (this.externalIdentityLock != null)
+				this.externalIdentityLock.release();
+		} catch (IOException e) {
+			logger.warn("Failed to release external identity XML store lock", e);
+		} finally {
+			this.externalIdentityLock = null;
+			try {
+				if (this.externalIdentityLockChannel != null)
+					this.externalIdentityLockChannel.close();
+			} catch (IOException e) {
+				logger.warn("Failed to close external identity XML store lock channel", e);
+			} finally {
+				this.externalIdentityLockChannel = null;
+			}
+		}
+		for (int i = this.storeLocks.size() - 1; i >= 0; i--) {
+			XmlPersistenceSupport.StoreLock storeLock = this.storeLocks.get(i);
+			try {
+				storeLock.lock().release();
+			} catch (IOException e) {
+				logger.warn("Failed to release XML persistence store lock", e);
+			} finally {
+				try {
+					storeLock.channel().close();
+				} catch (IOException e) {
+					logger.warn("Failed to close XML persistence store lock channel", e);
+				}
+			}
+		}
+		this.storeLocks.clear();
 	}
 
 	private File getFile(String basePath, String param, String defaultValue, boolean required) {
@@ -432,6 +708,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 	 */
 	@Override
 	public boolean reload() {
+		assertStoreOpen();
 
 		// parse models xml file to XML document
 		PrivilegeUsersSaxReader usersXmlHandler = new PrivilegeUsersSaxReader(this.caseInsensitiveUsername,
@@ -465,6 +742,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		synchronized (this) {
 			this.usersByUsername.clear();
 			this.usersById.clear();
+			Set<List<String>> externalIdentityBindings = new HashSet<>();
 			usersXmlHandler.getUsersByUsername().forEach((username, user) -> {
 				// validate that user does not already exist
 				if (this.usersByUsername.containsKey(username))
@@ -472,6 +750,9 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 				if (this.usersById.containsKey(user.getUserId()))
 					throw new IllegalStateException(
 							format("The user with user ID {0} already exists!", user.getUserId()));
+				if (user.getExternalIdentity() != null && !externalIdentityBindings.add(
+						List.of(user.getExternalIdentity().issuer(), user.getExternalIdentity().subject())))
+					throw new IllegalStateException("Duplicate external identity issuer/subject binding");
 				this.usersByUsername.put(username, user);
 				this.usersById.put(user.getUserId(), user);
 			});
@@ -550,6 +831,8 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 	 */
 	@Override
 	public synchronized boolean persist() throws XMLStreamException, IOException {
+		assertStoreOpen();
+		assertExternalStoreWriteAllowed();
 		long start = System.nanoTime();
 
 		boolean saved;
@@ -565,6 +848,27 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		return saved;
 	}
 
+	private void assertExternalStoreWriteAllowed() {
+		if (this.usersPath == null || !externalIdentityLockFile().exists())
+			return;
+		if (!this.externalIdentitiesEnabled
+				|| this.externalIdentityLock == null
+				|| !this.externalIdentityLock.isValid())
+			throw new UnsupportedOperationException(
+					"This XML store has external identities and requires its exclusive persistence lock");
+	}
+
+	private void writePersistedFile(File targetFile, ThrowingConsumer<File> writer) throws Exception {
+		if (!this.externalIdentitiesEnabled) {
+			writeAtomically(targetFile, writer);
+			return;
+		}
+
+		XmlPersistenceSupport.writeDurably(targetFile, writer,
+				(parent, path) -> parent.resolve(path.getFileName() + ".tmp"),
+				"External identity persistence requires an atomic file move");
+	}
+
 	private boolean writeSessionsFile() {
 		List<CertificateStub> sessions;
 		synchronized (this.sessions) {
@@ -575,7 +879,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		}
 
 		try {
-			writeAtomically(this.sessionsPath, tmpFile -> new CertificateStubsSaxWriter(sessions, tmpFile).write());
+			writePersistedFile(this.sessionsPath, tmpFile -> new CertificateStubsSaxWriter(sessions, tmpFile).write());
 			return true;
 		} catch (Exception e) {
 			synchronized (this.sessions) {
@@ -595,7 +899,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		}
 
 		try {
-			writeAtomically(this.tokensPath, tmpFile -> new PrivilegeTokensSaxWriter(tokens, tmpFile).write());
+			writePersistedFile(this.tokensPath, tmpFile -> new PrivilegeTokensSaxWriter(tokens, tmpFile).write());
 			return true;
 		} catch (Exception e) {
 			synchronized (this.tokens) {
@@ -615,7 +919,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		}
 
 		try {
-			writeAtomically(this.rolesPath, tmpFile -> new PrivilegeRolesSaxWriter(roles, tmpFile).write());
+			writePersistedFile(this.rolesPath, tmpFile -> new PrivilegeRolesSaxWriter(roles, tmpFile).write());
 			return true;
 		} catch (Exception e) {
 			synchronized (this.roles) {
@@ -635,7 +939,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		}
 
 		try {
-			writeAtomically(this.groupsPath, tmpFile -> new PrivilegeGroupsSaxWriter(groups, tmpFile).write());
+			writePersistedFile(this.groupsPath, tmpFile -> new PrivilegeGroupsSaxWriter(groups, tmpFile).write());
 			return true;
 		} catch (Exception e) {
 			synchronized (this.groups) {
@@ -655,12 +959,14 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		}
 
 		try {
-			writeAtomically(this.usersPath, tmpFile -> new PrivilegeUsersSaxWriter(users, tmpFile).write());
+			writePersistedFile(this.usersPath, tmpFile -> new PrivilegeUsersSaxWriter(users, tmpFile).write());
 			return true;
 		} catch (Exception e) {
 			synchronized (this) {
 				this.usersDirty = true;
 			}
+			if (this.externalIdentitiesEnabled)
+				this.externalIdentityStorageFailed = true;
 			throw new PrivilegeException("Failed to write users file", e);
 		}
 	}

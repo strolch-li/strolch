@@ -19,6 +19,7 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.Group;
 import li.strolch.privilege.model.Privilege;
 import li.strolch.privilege.model.Restrictable;
+import li.strolch.privilege.model.internal.ExternalIdentity;
 import li.strolch.privilege.model.internal.PersonalAccessToken;
 import li.strolch.privilege.model.internal.Role;
 import li.strolch.privilege.model.internal.User;
@@ -30,6 +31,7 @@ import java.io.IOException;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * <p>
@@ -92,6 +94,44 @@ public interface PersistenceHandler {
 	 * @return the {@link User} object, or null if it was not found
 	 */
 	User getUserById(String userId);
+
+	/**
+	 * Resolves the exact issuer/subject binding or atomically creates a pending external user. Implementations which
+	 * cannot guarantee uniqueness and atomicity must fail closed.
+	 *
+	 * @param candidate an unpersisted remote user with no roles and a verified external identity binding
+	 *
+	 * @return the existing user for the exact binding, or the newly persisted pending user
+	 */
+	default User createOrResolveExternalIdentity(User candidate) {
+		throw new UnsupportedOperationException("External identity persistence is not supported by this backend");
+	}
+
+	/**
+	 * Updates local controls for an existing external identity without changing its issuer/subject binding.
+	 *
+	 * @param userId           the immutable Strolch user ID
+	 * @param externalIdentity the updated block and nullable manual-role-override state
+	 *
+	 * @return the persisted user after the update
+	 */
+	default User updateExternalIdentity(String userId, ExternalIdentity externalIdentity) {
+		throw new UnsupportedOperationException("External identity persistence is not supported by this backend");
+	}
+
+	/**
+	 * Atomically computes and persists the effective roles of an external identity: a blocked identity has no roles, a
+	 * manual role override replaces the mapped roles exactly, otherwise the given mapped roles apply. The authorization
+	 * version is incremented when the effective roles change.
+	 *
+	 * @param userId      the immutable Strolch user ID
+	 * @param mappedRoles the roles derived by the application from verified provider attributes
+	 *
+	 * @return the persisted user with its effective roles
+	 */
+	default User applyExternalIdentityRoles(String userId, Set<String> mappedRoles) {
+		throw new UnsupportedOperationException("External identity persistence is not supported by this backend");
+	}
 
 	/**
 	 * Returns true if the user exists with the give name, false otherwise
@@ -306,4 +346,10 @@ public interface PersistenceHandler {
 	 * @return the configuration as a Map
 	 */
 	Map<String, String> getParameterMap();
+
+	/**
+	 * Releases any backend resources held for the lifetime of this handler.
+	 */
+	default void close() {
+	}
 }

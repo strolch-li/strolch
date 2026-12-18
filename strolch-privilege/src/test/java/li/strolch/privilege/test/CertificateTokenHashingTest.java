@@ -26,9 +26,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
+import java.time.ZonedDateTime;
+import java.util.Map;
 
 import static li.strolch.privilege.helper.XmlConstants.PARAM_SESSIONS_FILE_DEF;
 import static org.junit.jupiter.api.Assertions.*;
@@ -168,5 +172,82 @@ public class CertificateTokenHashingTest extends AbstractPrivilegeTest {
 		// Subsequent validation must fail
 		assertThrows(NotAuthenticatedException.class, () ->
 				this.privilegeHandler.validate(authToken, "test-source"));
+	}
+
+	@Test
+	public void shouldExpireChallengeCertificatesViaCachedColdAndCertificateValidation() throws Exception {
+		for (Usage usage : new Usage[] {Usage.SINGLE, Usage.SET_PASSWORD}) {
+			Certificate cachedCertificate = authenticateChallenge(usage);
+			this.privilegeHandler.validate(cachedCertificate.getAuthToken(), "test-source");
+			backdateLoginTime(cachedCertificate);
+			assertExpired(() -> this.privilegeHandler.validate(cachedCertificate.getAuthToken(), "test-source"));
+			assertFalse(this.privilegeHandler.invalidate(cachedCertificate));
+
+			Certificate coldCertificate = authenticateChallenge(usage);
+			clearSessionCache();
+			backdateLoginTime(coldCertificate);
+			assertExpired(() -> this.privilegeHandler.validate(coldCertificate.getAuthToken(), "test-source"));
+			assertFalse(this.privilegeHandler.invalidate(coldCertificate));
+
+			Certificate certificate = authenticateChallenge(usage);
+			backdateLoginTime(certificate);
+			assertExpired(() -> this.privilegeHandler.validate(certificate, "test-source"));
+			assertFalse(this.privilegeHandler.invalidate(certificate));
+		}
+	}
+
+	@Test
+	public void shouldAcceptUnexpiredChallengesAndOrdinarySessionsViaAllValidationPaths() throws Exception {
+		for (Usage usage : new Usage[] {Usage.SINGLE, Usage.SET_PASSWORD}) {
+			Certificate cachedCertificate = authenticateChallenge(usage);
+			this.privilegeHandler.validate(cachedCertificate.getAuthToken(), "test-source");
+			assertNotNull(this.privilegeHandler.validate(cachedCertificate.getAuthToken(), "test-source"));
+
+			Certificate coldCertificate = authenticateChallenge(usage);
+			clearSessionCache();
+			assertNotNull(this.privilegeHandler.validate(coldCertificate.getAuthToken(), "test-source"));
+
+			Certificate certificate = authenticateChallenge(usage);
+			assertNotNull(this.privilegeHandler.validate(certificate, "test-source"));
+		}
+
+		Certificate cachedCertificate = authenticateOrdinarySession();
+		this.privilegeHandler.validate(cachedCertificate.getAuthToken(), "test-source");
+		backdateLoginTime(cachedCertificate);
+		assertNotNull(this.privilegeHandler.validate(cachedCertificate.getAuthToken(), "test-source"));
+
+		Certificate coldCertificate = authenticateOrdinarySession();
+		clearSessionCache();
+		backdateLoginTime(coldCertificate);
+		assertNotNull(this.privilegeHandler.validate(coldCertificate.getAuthToken(), "test-source"));
+
+		Certificate certificate = authenticateOrdinarySession();
+		backdateLoginTime(certificate);
+		assertNotNull(this.privilegeHandler.validate(certificate, "test-source"));
+	}
+
+	private Certificate authenticateChallenge(Usage usage) {
+		return this.privilegeHandler.authenticate("admin", "admin".toCharArray(), "test-source", usage, false);
+	}
+
+	private Certificate authenticateOrdinarySession() {
+		return this.privilegeHandler.authenticate("admin", "admin".toCharArray(), "test-source", Usage.ANY, false);
+	}
+
+	private void backdateLoginTime(Certificate certificate) throws ReflectiveOperationException {
+		Field loginTimeField = Certificate.class.getDeclaredField("loginTime");
+		loginTimeField.setAccessible(true);
+		loginTimeField.set(certificate, ZonedDateTime.now().minusHours(2));
+	}
+
+	private void clearSessionCache() throws ReflectiveOperationException {
+		Field sessionCacheField = this.privilegeHandler.getClass().getDeclaredField("sessionCache");
+		sessionCacheField.setAccessible(true);
+		((Map<?, ?>) sessionCacheField.get(this.privilegeHandler)).clear();
+	}
+
+	private void assertExpired(Executable validation) {
+		NotAuthenticatedException exception = assertThrows(NotAuthenticatedException.class, validation);
+		assertEquals("Certificate has already expired!", exception.getMessage());
 	}
 }

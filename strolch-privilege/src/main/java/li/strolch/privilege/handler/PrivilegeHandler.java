@@ -20,6 +20,7 @@ import li.strolch.privilege.base.NotAuthenticatedException;
 import li.strolch.privilege.base.PasswordStrengthException;
 import li.strolch.privilege.base.PrivilegeException;
 import li.strolch.privilege.model.*;
+import li.strolch.privilege.model.internal.ExternalIdentity;
 import li.strolch.privilege.model.internal.Role;
 import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.policy.PrivilegePolicy;
@@ -702,6 +703,85 @@ public interface PrivilegeHandler {
 	 * @throws PrivilegeException if something goes wrong with the SSO
 	 */
 	Certificate authenticateSingleSignOn(Object data, String source, boolean keepAlive) throws PrivilegeException;
+
+	/**
+	 * Registers or resolves a user from an identity that has already been verified by a trusted external protocol
+	 * adapter. This method does not issue a session or grant roles.
+	 *
+	 * @param candidate an unpersisted remote user with its exact issuer/subject binding and no roles
+	 *
+	 * @return the existing account for that binding, or a newly created pending account
+	 */
+	default User registerExternalIdentity(User candidate) {
+		throw new UnsupportedOperationException("External identity registration is not supported");
+	}
+
+	/**
+	 * Updates a linked external identity's local block and manual-role-override state and invalidates its sessions. The
+	 * issuer/subject binding cannot be changed through this method.
+	 *
+	 * @param userId           immutable Strolch user ID
+	 * @param externalIdentity updated local controls for the same external identity
+	 *
+	 * @return the updated user
+	 */
+	default User updateExternalIdentity(String userId, ExternalIdentity externalIdentity) {
+		throw new UnsupportedOperationException("External identity updates are not supported");
+	}
+
+	/**
+	 * Lists externally linked users visible to the certificate under the normal user-read privilege policy.
+	 */
+	default List<User> getExternalIdentities(Certificate certificate) throws PrivilegeException {
+		throw new UnsupportedOperationException("External identity administration is not supported");
+	}
+
+	/**
+	 * Returns one externally linked user if visible under the normal user-read privilege policy, or {@code null} if the
+	 * ID does not identify an external user.
+	 */
+	default User getExternalIdentity(Certificate certificate, String userId) throws PrivilegeException {
+		throw new UnsupportedOperationException("External identity administration is not supported");
+	}
+
+	/**
+	 * Updates local controls for an externally linked user after applying the normal user-modification privilege
+	 * policy. Identity bindings cannot be changed.
+	 */
+	default User updateExternalIdentity(Certificate certificate, String userId, ExternalIdentity externalIdentity)
+			throws PrivilegeException {
+		throw new UnsupportedOperationException("External identity administration is not supported");
+	}
+
+	/**
+	 * Checks the expected authorization version under the same user lock as the update.
+	 *
+	 * @throws java.util.ConcurrentModificationException if the identity changed since it was read
+	 */
+	default User updateExternalIdentity(Certificate certificate, String userId, ExternalIdentity externalIdentity,
+			long expectedVersion) throws PrivilegeException {
+		throw new UnsupportedOperationException("Versioned external identity administration is not supported");
+	}
+
+	/**
+	 * Issues a session for a registered external identity. The effective roles are computed atomically from the
+	 * identity's block state, its manual role override, or otherwise the given application-mapped roles. If the
+	 * effective roles change, all existing sessions of the identity are invalidated.
+	 *
+	 * @param userId      immutable Strolch user ID returned by {@link #registerExternalIdentity(User)}
+	 * @param mappedRoles roles derived by the application from verified provider attributes, may be empty
+	 * @param source      the source of the authentication request
+	 * @param keepAlive   whether the session may be refreshed
+	 *
+	 * @return the certificate of the new session
+	 *
+	 * @throws li.strolch.privilege.base.ExternalIdentityPendingException if the identity has no effective roles
+	 * @throws AccessDeniedException                                      if the identity is blocked or unknown
+	 */
+	default Certificate authenticateExternalIdentity(String userId, Set<String> mappedRoles, String source,
+			boolean keepAlive) throws AccessDeniedException {
+		throw new UnsupportedOperationException("External identity authentication is not supported");
+	}
 
 	/**
 	 * Refreshes the given certificate's session with a new session, i.e. a new certificate

@@ -19,11 +19,13 @@ import li.strolch.privilege.base.PrivilegeException;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.Group;
 import li.strolch.privilege.model.Usage;
+import li.strolch.privilege.model.UserState;
 import li.strolch.privilege.model.internal.*;
 import li.strolch.privilege.xml.*;
 import li.strolch.privilege.xml.CertificateStubsSaxReader.CertificateStub;
 import li.strolch.utils.dbc.DBC;
 import li.strolch.utils.helper.FileHelper;
+import li.strolch.utils.ThrowingConsumer;
 import li.strolch.utils.helper.XmlHelper;
 import li.strolch.utils.iso8601.ISO8601;
 import org.slf4j.Logger;
@@ -31,7 +33,17 @@ import org.slf4j.LoggerFactory;
 
 import javax.xml.stream.XMLStreamException;
 import java.io.*;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.LinkOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -68,11 +80,16 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	private final Map<String, PersonalAccessToken> tokens;
 
 	private final ConcurrentHashMap<String, ReentrantLock> locks;
+	private final List<XmlPersistenceSupport.StoreLock> monolithicStoreLocks;
 
 	private Map<String, String> parameterMap;
 	private boolean verbose;
 	private boolean caseInsensitiveUsername;
 	private boolean autoMigrateMonolithic;
+	private boolean externalIdentitiesEnabled;
+	private boolean migratingMonolithic;
+	private volatile boolean storageFailed;
+	private boolean closed;
 
 	private File basePath;
 
@@ -86,6 +103,12 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	private File stateSessionsDir;
 
 	private boolean persistSessions;
+	private FileLock storeLock;
+	private FileChannel storeLockChannel;
+	private FileLock externalIdentityLock;
+	private FileChannel externalIdentityLockChannel;
+	private File externalIdentityLockFile;
+	private File migrationStateFile;
 
 	public PerElementXmlPersistenceHandler() {
 		this.roles = new ConcurrentHashMap<>();
@@ -94,6 +117,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		this.usersById = new ConcurrentHashMap<>();
 		this.tokens = new ConcurrentHashMap<>();
 		this.locks = new ConcurrentHashMap<>();
+		this.monolithicStoreLocks = new ArrayList<>();
 	}
 
 	@Override
@@ -102,62 +126,180 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public List<User> getAllUsers() {
+	public synchronized List<User> getAllUsers() {
 		return new LinkedList<>(this.usersByUsername.values());
 	}
 
 	@Override
-	public List<Group> getAllGroups() {
+	public synchronized List<Group> getAllGroups() {
 		return new LinkedList<>(this.groups.values());
 	}
 
 	@Override
-	public List<Role> getAllRoles() {
+	public synchronized List<Role> getAllRoles() {
 		return new LinkedList<>(this.roles.values());
 	}
 
 	@Override
-	public List<PersonalAccessToken> getAllAccessTokens() {
+	public synchronized List<PersonalAccessToken> getAllAccessTokens() {
 		return new LinkedList<>(this.tokens.values());
 	}
 
 	@Override
-	public User getUser(String username) {
+	public synchronized User getUser(String username) {
+		assertStoreOpen();
 		return this.usersByUsername.get(evaluateUsername(username));
 	}
 
 	@Override
-	public User getUserById(String userId) {
+	public synchronized User getUserById(String userId) {
+		assertStoreOpen();
 		return this.usersById.get(userId);
 	}
 
 	@Override
-	public boolean hasUser(String username) {
+	public synchronized User createOrResolveExternalIdentity(User candidate) {
+		assertExternalIdentityStoreOpen();
+		DBC.PRE.assertNotNull("candidate must not be null", candidate);
+		ExternalIdentity identity = candidate.getExternalIdentity();
+		DBC.PRE.assertNotNull("candidate must have an external identity", identity);
+		ExternalIdentityPersistenceSupport.validateNewCandidate(candidate);
+
+		User existingIdentity = ExternalIdentityPersistenceSupport.findIdentity(this.usersById.values(), identity.issuer(),
+				identity.subject());
+		if (existingIdentity != null) {
+			if (existingIdentity.getUserState() != UserState.REMOTE
+					|| existingIdentity.getExternalIdentity().blocked())
+				throw new IllegalStateException("The external identity is disabled or blocked");
+			return existingIdentity;
+		}
+
+		String username = evaluateUsername(candidate.getUsername());
+		if (this.usersByUsername.containsKey(username))
+			throw new IllegalStateException("The external identity username is already assigned");
+
+		String userId = UUID.randomUUID().toString();
+		assertUserFilenameAvailable(userId);
+		User created = candidate.withUserId(userId);
+		try {
+			writeUserXml(created);
+		} catch (Exception e) {
+			throw new PrivilegeException("Failed to persist external identity", e);
+		}
+		this.usersByUsername.put(username, created);
+		this.usersById.put(userId, created);
+		return created;
+	}
+
+	@Override
+	public synchronized User updateExternalIdentity(String userId, ExternalIdentity externalIdentity) {
+		assertExternalIdentityStoreOpen();
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		DBC.PRE.assertNotNull("externalIdentity must not be null", externalIdentity);
+
+		User existing = this.usersById.get(userId);
+		if (existing == null || existing.getExternalIdentity() == null
+				|| !existing.getExternalIdentity().hasSameBinding(externalIdentity))
+			throw new IllegalArgumentException("External identity binding does not match the stored user");
+		if (existing.getUserState() != UserState.REMOTE)
+			throw new IllegalStateException("External identity user is not in REMOTE state");
+
+		ExternalIdentity controls = externalIdentity.withMappedRoles(existing.getExternalIdentity().mappedRoles());
+		if (existing.getExternalIdentity().equals(controls)) {
+			ExternalIdentityPersistenceSupport.withEffectiveRoles(existing, controls, this.roles,
+					this.roles::containsKey, false);
+			return existing;
+		}
+		User updated = ExternalIdentityPersistenceSupport.withEffectiveRoles(existing, controls, this.roles,
+				this.roles::containsKey, true);
+		persistExternalIdentityUser(existing, updated);
+		return updated;
+	}
+
+	@Override
+	public synchronized User applyExternalIdentityRoles(String userId, Set<String> mappedRoles) {
+		assertExternalIdentityStoreOpen();
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		DBC.PRE.assertNotNull("mappedRoles must not be null", mappedRoles);
+
+		User existing = this.usersById.get(userId);
+		if (existing == null || existing.getExternalIdentity() == null)
+			throw new IllegalArgumentException("The user is not a linked external identity");
+		if (existing.getUserState() != UserState.REMOTE)
+			throw new IllegalStateException("External identity user is not in REMOTE state");
+
+		ExternalIdentity identity = existing.getExternalIdentity().withMappedRoles(mappedRoles);
+		User updated = ExternalIdentityPersistenceSupport.withEffectiveRoles(existing, identity, this.roles,
+				this.roles::containsKey, false);
+		if (existing.getRoles().equals(updated.getRoles()) && existing.getExternalIdentity().equals(identity))
+			return existing;
+		persistExternalIdentityUser(existing, updated);
+		return updated;
+	}
+
+	private void persistExternalIdentityUser(User existing, User updated) {
+		try {
+			writeUserXml(updated);
+		} catch (Exception e) {
+			throw new PrivilegeException("Failed to update external identity " + existing.getUserId(), e);
+		}
+		this.usersByUsername.put(evaluateUsername(updated.getUsername()), updated);
+		this.usersById.put(updated.getUserId(), updated);
+	}
+
+
+	private void assertExternalIdentityStoreOpen() {
+		assertStoreOpen();
+		if (!this.externalIdentitiesEnabled || this.externalIdentityLock == null
+				|| !this.externalIdentityLock.isValid())
+			throw new UnsupportedOperationException("External identities require the exclusive per-element store mode");
+	}
+
+	private void assertStoreOpen() {
+		if (this.closed)
+			throw new IllegalStateException("Per-element persistence handler is closed");
+		if (this.storageFailed)
+			throw new IllegalStateException("Per-element persistence is unavailable after a storage failure");
+		if (this.monolithicStoreLocks.isEmpty()
+				|| this.monolithicStoreLocks.stream().anyMatch(lock -> !lock.lock().isValid()))
+			throw new IllegalStateException("The monolithic privilege store locks are not held");
+		if (this.storeLock == null || !this.storeLock.isValid())
+			throw new IllegalStateException("The exclusive per-element store lock is not held");
+	}
+
+	@Override
+	public synchronized boolean hasUser(String username) {
 		return this.usersByUsername.containsKey(evaluateUsername(username));
 	}
 
 	@Override
-	public Group getGroup(String groupName) {
+	public synchronized Group getGroup(String groupName) {
 		return this.groups.get(groupName);
 	}
 
 	@Override
-	public Role getRole(String roleName) {
+	public synchronized Role getRole(String roleName) {
 		return this.roles.get(roleName);
 	}
 
 	@Override
-	public PersonalAccessToken getAccessToken(String tokenId) {
+	public synchronized PersonalAccessToken getAccessToken(String tokenId) {
 		return this.tokens.get(tokenId);
 	}
 
 	@Override
-	public List<PersonalAccessToken> getAccessTokensForUser(String username) {
+	public synchronized List<PersonalAccessToken> getAccessTokensForUser(String username) {
 		return this.tokens.values().stream().filter(t -> t.username().equals(username)).toList();
 	}
 
 	private String evaluateUsername(String username) {
-		return this.caseInsensitiveUsername ? username.toLowerCase() : username;
+		return this.caseInsensitiveUsername ? username.toLowerCase(Locale.ROOT) : username;
+	}
+
+	private void assertUserFilenameAvailable(String userId) {
+		File userFile = new File(this.modelUsersDir, FileHelper.toSafeFilename(userId) + ".xml");
+		if (Files.exists(userFile.toPath(), LinkOption.NOFOLLOW_LINKS))
+			throw new IllegalStateException("A user file with the same sanitized ID already exists: " + userId);
 	}
 
 	private ReentrantLock getLock(String prefix, String id) {
@@ -165,9 +307,12 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public void addUser(User user) {
+	public synchronized void addUser(User user) {
+		assertStoreOpen();
 		DBC.PRE.assertNotNull("user may not be null", user);
-		DBC.PRE.assertNotEmpty(() -> "userId must not be empty for user " + user.username(), user.userId());
+		if (user.getExternalIdentity() != null)
+			throw new UnsupportedOperationException("External identities must use createOrResolveExternalIdentity");
+		DBC.PRE.assertNotEmpty("userId must not be empty for user " + user.username(), user.userId());
 
 		String username = evaluateUsername(user.getUsername());
 		ReentrantLock lock = getLock("user", user.getUserId());
@@ -178,6 +323,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 						format("The user with username {0} already exists!", user.getUsername()));
 			if (this.usersById.containsKey(user.getUserId()))
 				throw new IllegalStateException(format("The user with user ID {0} already exists!", user.getUserId()));
+			assertUserFilenameAvailable(user.getUserId());
 
 			writeUserXml(user);
 			if (!user.isHistoryEmpty())
@@ -195,9 +341,10 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public void replaceUser(User user) {
+	public synchronized void replaceUser(User user) {
+		assertStoreOpen();
 		DBC.PRE.assertNotNull("user may not be null", user);
-		DBC.PRE.assertNotEmpty(() -> "userId must not be empty for user " + user.username(), user.userId());
+		DBC.PRE.assertNotEmpty("userId must not be empty for user " + user.username(), user.userId());
 
 		String username = evaluateUsername(user.getUsername());
 		ReentrantLock lock = getLock("user", user.getUserId());
@@ -215,6 +362,9 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 					.equals(user.getUsername()))
 				throw new IllegalStateException(
 						format("User ID or username cannot be changed for user {0}!", user.getUsername()));
+			validateExternalIdentityUserUpdate(currentById, user);
+			if (currentById.getUserState() == UserState.REMOTE && hasAuthorizationChanges(currentById, user))
+				user = user.withAuthorizationVersion(currentById.getAuthorizationVersion() + 1);
 
 			if (hasStaticUserChanges(currentById, user))
 				writeUserXml(user);
@@ -234,9 +384,10 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public boolean updateUserState(User user) {
+	public synchronized boolean updateUserState(User user) {
+		assertStoreOpen();
 		DBC.PRE.assertNotNull("user may not be null", user);
-		DBC.PRE.assertNotEmpty(() -> "userId must not be empty for user " + user.username(), user.userId());
+		DBC.PRE.assertNotEmpty("userId must not be empty for user " + user.username(), user.userId());
 
 		String username = evaluateUsername(user.getUsername());
 		ReentrantLock lock = getLock("user", user.getUserId());
@@ -245,6 +396,14 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 			User currentById = this.usersById.get(user.getUserId());
 			if (currentById == null)
 				return false;
+			if (currentById.getExternalIdentity() != null
+					&& currentById.getAuthorizationVersion() != user.getAuthorizationVersion())
+				return false;
+			validateExternalIdentityUserUpdate(currentById, user);
+			if (currentById.getUserState() == UserState.REMOTE && hasAuthorizationChanges(currentById, user)) {
+				user = user.withAuthorizationVersion(currentById.getAuthorizationVersion() + 1);
+				writeUserXml(user);
+			}
 
 			writeUserState(user.getUserId(), user.getHistory());
 			this.usersByUsername.put(username, user);
@@ -260,6 +419,16 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		}
 	}
 
+	private void validateExternalIdentityUserUpdate(User currentUser, User updatedUser) {
+		if (!Objects.equals(currentUser.getExternalIdentity(), updatedUser.getExternalIdentity()))
+			throw new UnsupportedOperationException("External identity controls must use the dedicated update operation");
+		if (updatedUser.getExternalIdentity() != null && (!this.externalIdentitiesEnabled
+				|| !updatedUser.getGroups().isEmpty()
+				|| !ExternalIdentityPersistenceSupport.effectiveRoles(updatedUser.getExternalIdentity())
+						.equals(updatedUser.getRoles())))
+			throw new IllegalArgumentException("External identity roles must be updated through the dedicated operations");
+	}
+
 	private boolean hasStaticUserChanges(User u1, User u2) {
 		return !Objects.equals(u1.getUserId(), u2.getUserId())
 				|| !Objects.equals(u1.getUsername(), u2.getUsername())
@@ -271,11 +440,20 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 				|| !Objects.equals(u1.getRoles(), u2.getRoles())
 				|| !Objects.equals(u1.getGroups(), u2.getGroups())
 				|| !Objects.equals(u1.getProperties(), u2.getProperties())
+				|| !Objects.equals(u1.getExternalIdentity(), u2.getExternalIdentity())
+				|| u1.getAuthorizationVersion() != u2.getAuthorizationVersion()
 				|| u1.isPasswordChangeRequested() != u2.isPasswordChangeRequested();
 	}
 
+	private boolean hasAuthorizationChanges(User u1, User u2) {
+		return !Objects.equals(u1.getUserState(), u2.getUserState())
+				|| !Objects.equals(u1.getRoles(), u2.getRoles())
+				|| !Objects.equals(u1.getGroups(), u2.getGroups());
+	}
+
 	@Override
-	public User removeUserById(String userId) {
+	public synchronized User removeUserById(String userId) {
+		assertStoreOpen();
 		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
 		ReentrantLock lock = getLock("user", userId);
 		lock.lock();
@@ -292,7 +470,8 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public void addRole(Role role) {
+	public synchronized void addRole(Role role) {
+		assertStoreOpen();
 		DBC.PRE.assertNotNull("role may not be null", role);
 		ReentrantLock lock = getLock("role", role.getName());
 		lock.lock();
@@ -311,7 +490,8 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public void replaceRole(Role role) {
+	public synchronized void replaceRole(Role role) {
+		assertStoreOpen();
 		DBC.PRE.assertNotNull("role may not be null", role);
 		ReentrantLock lock = getLock("role", role.getName());
 		lock.lock();
@@ -330,7 +510,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public Role removeRole(String roleName) {
+	public synchronized Role removeRole(String roleName) {
 		DBC.PRE.assertNotEmpty("roleName must not be empty", roleName);
 		ReentrantLock lock = getLock("role", roleName);
 		lock.lock();
@@ -345,7 +525,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public void addGroup(Group group) {
+	public synchronized void addGroup(Group group) {
 		DBC.PRE.assertNotNull("group may not be null", group);
 		ReentrantLock lock = getLock(GROUP, group.name());
 		lock.lock();
@@ -364,7 +544,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public void replaceGroup(Group group) {
+	public synchronized void replaceGroup(Group group) {
 		DBC.PRE.assertNotNull("group may not be null", group);
 		ReentrantLock lock = getLock(GROUP, group.name());
 		lock.lock();
@@ -383,7 +563,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public Group removeGroup(String groupName) {
+	public synchronized Group removeGroup(String groupName) {
 		DBC.PRE.assertNotEmpty("groupName must not be empty", groupName);
 		ReentrantLock lock = getLock(GROUP, groupName);
 		lock.lock();
@@ -398,7 +578,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public void addAccessToken(PersonalAccessToken accessToken) {
+	public synchronized void addAccessToken(PersonalAccessToken accessToken) {
 		DBC.PRE.assertNotNull("accessToken may not be null", accessToken);
 		ReentrantLock lock = getLock(TOKEN, accessToken.tokenId());
 		lock.lock();
@@ -420,7 +600,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public PersonalAccessToken removeAccessToken(String tokenId) {
+	public synchronized PersonalAccessToken removeAccessToken(String tokenId) {
 		DBC.PRE.assertNotEmpty("tokenId must not be empty", tokenId);
 		ReentrantLock lock = getLock(TOKEN, tokenId);
 		lock.lock();
@@ -435,7 +615,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public boolean updateAccessTokenLastUsed(String tokenId, ZonedDateTime lastUsed) {
+	public synchronized boolean updateAccessTokenLastUsed(String tokenId, ZonedDateTime lastUsed) {
 		DBC.PRE.assertNotEmpty("tokenId must not be empty", tokenId);
 		DBC.PRE.assertNotNull("lastUsed may not be null", lastUsed);
 		ReentrantLock lock = getLock(TOKEN, tokenId);
@@ -457,7 +637,8 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public List<CertificateStub> getAllSessions() {
+	public synchronized List<CertificateStub> getAllSessions() {
+		assertStoreOpen();
 		if (!this.persistSessions)
 			return List.of();
 		if (this.stateSessionsDir == null || !this.stateSessionsDir.exists())
@@ -523,13 +704,17 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
-	public void initialize(Map<String, String> paramsMap) {
+	public synchronized void initialize(Map<String, String> paramsMap) {
+		if (this.parameterMap != null || this.closed)
+			throw new IllegalStateException("Per-element persistence handler may only be initialized once");
 		this.parameterMap = Map.copyOf(paramsMap);
 		this.verbose = parseBoolean(paramsMap.getOrDefault(PARAM_VERBOSE, "false"));
 		this.caseInsensitiveUsername = parseBoolean(
 				this.parameterMap.getOrDefault(PARAM_CASE_INSENSITIVE_USERNAME, "true"));
 		this.autoMigrateMonolithic = parseBoolean(
 				this.parameterMap.getOrDefault(PARAM_AUTO_MIGRATE_MONOLITHIC, "true"));
+		this.externalIdentitiesEnabled = parseBoolean(
+				this.parameterMap.getOrDefault(PARAM_EXTERNAL_IDENTITIES_ENABLED, "false"));
 		this.persistSessions = parseBoolean(
 				this.parameterMap.getOrDefault(PARAM_PERSIST_SESSIONS, PARAM_PERSIST_SESSIONS_DEF));
 
@@ -561,32 +746,170 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		this.stateUsersDir = new File(stateDir, "users");
 		this.stateTokensDir = new File(stateDir, "tokens");
 		this.stateSessionsDir = new File(stateDir, "sessions");
+		this.migrationStateFile = new File(this.basePath, ".per-element-migration.properties");
+		this.externalIdentityLockFile = resolveExternalIdentityLockFile();
 
-		reload();
+		try {
+			boolean existingStore = hasExistingPerElementStore();
+			acquireMonolithicStoreLocks();
+			acquireExternalIdentityStoreLocks();
+			ensureDirectories(existingStore);
+			reload();
+		} catch (RuntimeException e) {
+			close();
+			throw e;
+		}
 	}
 
-	private void ensureDirectories() {
-		ensureDir(this.modelUsersDir);
-		ensureDir(this.modelRolesDir);
-		ensureDir(this.modelGroupsDir);
-		ensureDir(this.modelTokensDir);
+	private File resolveExternalIdentityLockFile() {
+		String usersFileName = this.parameterMap.getOrDefault(PARAM_USERS_FILE, PARAM_USERS_FILE_DEF);
+		File usersFile = new File(usersFileName);
+		if (!usersFile.isAbsolute())
+			usersFile = new File(this.basePath, usersFileName);
+		return new File(usersFile.getAbsolutePath() + ".external-identities.lock");
+	}
+
+	private void acquireMonolithicStoreLocks() {
+		Set<Path> lockPaths = new TreeSet<>(Comparator.comparing(Path::toString));
+		try {
+			for (File dataFile : monolithicFiles().values())
+				lockPaths.add(Path.of(dataFile.getCanonicalPath() + ".strolch-store.lock"));
+		} catch (IOException e) {
+			throw new PrivilegeException("Could not acquire monolithic privilege store locks", e);
+		}
+		XmlPersistenceSupport.acquireLocks(lockPaths, lockPath -> {
+			Files.createDirectories(lockPath.getParent());
+			return openLockChannel(lockPath);
+		}, this.monolithicStoreLocks::add,
+				"Another process already owns a monolithic privilege store file",
+				"Another handler already owns a monolithic privilege store file",
+				"Could not acquire monolithic privilege store locks");
+	}
+
+	private void acquireExternalIdentityStoreLocks() {
+		Path lockPath = this.basePath.toPath().resolve(".per-element.strolch-store.lock");
+		XmlPersistenceSupport.acquireLocks(List.of(lockPath), this::openLockChannel, lock -> {
+			this.storeLockChannel = lock.channel();
+			this.storeLock = lock.lock();
+		}, "Another process already owns the per-element XML store",
+				"Another handler already owns the per-element XML store",
+				"Could not acquire the per-element XML store lock");
+
+		if (!this.externalIdentitiesEnabled) {
+			if (this.externalIdentityLockFile.exists())
+				throw new PrivilegeException("This per-element store is reserved for external identities; enable "
+						+ PARAM_EXTERNAL_IDENTITIES_ENABLED + " to use it");
+			return;
+		}
+
+		XmlPersistenceSupport.acquireLocks(List.of(this.externalIdentityLockFile.toPath()), this::openLockChannel,
+				lock -> {
+					this.externalIdentityLockChannel = lock.channel();
+					this.externalIdentityLock = lock.lock();
+				}, "Another process already owns the external identity per-element store",
+					"Another handler already owns the per-element XML store",
+					"Could not acquire the per-element XML store lock");
+	}
+
+	private FileChannel openLockChannel(Path lockPath) throws IOException {
+		try {
+			Files.createFile(lockPath,
+					PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+		} catch (FileAlreadyExistsException ignored) {
+			// The lock file is persistent; only the operating-system lock is transient.
+		}
+		return FileChannel.open(lockPath, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+	}
+
+	@Override
+	public synchronized void close() {
+		if (this.closed)
+			return;
+		this.closed = true;
+		releaseLock(this.externalIdentityLock, this.externalIdentityLockChannel, "external identity per-element store");
+		this.externalIdentityLock = null;
+		this.externalIdentityLockChannel = null;
+		releaseLock(this.storeLock, this.storeLockChannel, "per-element store");
+		this.storeLock = null;
+		this.storeLockChannel = null;
+		for (int i = this.monolithicStoreLocks.size() - 1; i >= 0; i--) {
+			XmlPersistenceSupport.StoreLock lock = this.monolithicStoreLocks.get(i);
+			releaseLock(lock.lock(), lock.channel(), "monolithic privilege store");
+		}
+		this.monolithicStoreLocks.clear();
+	}
+
+	private void releaseLock(FileLock lock, FileChannel channel, String description) {
+		try {
+			if (lock != null)
+				lock.release();
+		} catch (IOException e) {
+			logger.warn("Failed to release {} lock", description, e);
+		} finally {
+			try {
+				if (channel != null)
+					channel.close();
+			} catch (IOException e) {
+				logger.warn("Failed to close {} lock channel", description, e);
+			}
+		}
+	}
+
+	private boolean hasExistingPerElementStore() {
+		if (this.migrationStateFile.exists()
+				|| new File(this.basePath, ".per-element.strolch-store.lock").exists())
+			return true;
+		return List.of(this.modelUsersDir, this.modelRolesDir, this.modelGroupsDir, this.modelTokensDir,
+				this.stateUsersDir, this.stateTokensDir, this.stateSessionsDir).stream().anyMatch(File::exists);
+	}
+
+	private void ensureDirectories(boolean existingStore) {
+		if (existingStore)
+			verifyModelDirectories();
+		else {
+			ensureDir(this.modelUsersDir);
+			ensureDir(this.modelRolesDir);
+			ensureDir(this.modelGroupsDir);
+			ensureDir(this.modelTokensDir);
+		}
 		ensureDir(this.stateUsersDir);
 		ensureDir(this.stateTokensDir);
 		ensureDir(this.stateSessionsDir);
 	}
 
 	private void ensureDir(File dir) {
+		if (dir.exists() && !dir.isDirectory())
+			throw new PrivilegeException("Expected a directory at " + dir.getAbsolutePath());
 		if (!dir.exists() && !dir.mkdirs())
 			throw new PrivilegeException("Could not create directory at " + dir.getAbsolutePath());
 	}
 
-	@Override
-	public boolean reload() {
-		long start = System.currentTimeMillis();
-		ensureDirectories();
+	private void verifyModelDirectories() {
+		for (File dir : List.of(this.modelUsersDir, this.modelRolesDir, this.modelGroupsDir, this.modelTokensDir)) {
+			if (!dir.isDirectory())
+				throw new PrivilegeException("Required model directory is missing or unavailable: "
+						+ dir.getAbsolutePath());
+		}
+	}
 
-		if (this.autoMigrateMonolithic && isModelEmpty())
+	@Override
+	public synchronized boolean reload() {
+		assertStoreOpen();
+		long start = System.currentTimeMillis();
+		verifyModelDirectories();
+
+		if (this.autoMigrateMonolithic)
 			migrateMonolithicFiles();
+		else if (this.migrationStateFile.exists()) {
+			try {
+				Properties state = readProperties(this.migrationStateFile);
+				verifyMigrationBackup(state);
+				if (!"complete".equals(state.getProperty("status")))
+					throw new PrivilegeException("Incomplete migration requires automatic migration or manual recovery");
+			} catch (IOException e) {
+				throw new PrivilegeException("Could not verify per-element migration state", e);
+			}
+		}
 
 		long tmp = System.currentTimeMillis();
 		// ROLES
@@ -629,10 +952,29 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		// USERS
 		Map<String, User> loadedUsersByUsername = new HashMap<>();
 		Map<String, User> loadedUsersById = new HashMap<>();
+		Set<List<String>> loadedIdentityBindings = new HashSet<>();
 		for (File file : listXmlFiles(this.modelUsersDir)) {
 			PrivilegeUsersSaxReader reader = new PrivilegeUsersSaxReader(this.caseInsensitiveUsername, this.verbose);
 			XmlHelper.parseDocument(file, reader, this.verbose);
 			for (User user : reader.getUsersByUsername().values()) {
+				ExternalIdentity externalIdentity = user.getExternalIdentity();
+				if (externalIdentity != null) {
+					if (!this.externalIdentitiesEnabled)
+						throw new PrivilegeException(
+								"The store contains external identities but external identity mode is off");
+					if (user.getUserState() != UserState.REMOTE || user.getPasswordCrypt() != null
+							|| !user.getGroups().isEmpty()
+							|| !ExternalIdentityPersistenceSupport.effectiveRoles(externalIdentity).equals(user.getRoles()))
+						throw new PrivilegeException("External identity user has inconsistent local access data: "
+								+ user.getUserId());
+					if (!loadedIdentityBindings.add(List.of(externalIdentity.issuer(), externalIdentity.subject())))
+						throw new PrivilegeException("Duplicate external issuer/subject binding in per-element store");
+					for (String roleName : user.getRoles()) {
+						if (!loadedRoles.containsKey(roleName))
+							throw new PrivilegeException(
+									"External identity references an unknown role: " + roleName);
+					}
+				}
 				String username = evaluateUsername(user.getUsername());
 				if (loadedUsersByUsername.containsKey(username))
 					throw new IllegalStateException(
@@ -718,29 +1060,43 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		}
 
 		end = System.currentTimeMillis();
+		if (this.autoMigrateMonolithic)
+			completeMonolithicMigration();
 		logger.info("Reloaded privilege model in {}", formatMillisecondsDuration(end - start));
 		return true;
 	}
 
 	private boolean isModelEmpty() {
-		return !hasXmlFiles(this.modelUsersDir)
-				&& !hasXmlFiles(this.modelRolesDir)
-				&& !hasXmlFiles(this.modelGroupsDir)
-				&& !hasXmlFiles(this.modelTokensDir);
+		return !hasFiles(this.modelUsersDir)
+				&& !hasFiles(this.modelRolesDir)
+				&& !hasFiles(this.modelGroupsDir)
+				&& !hasFiles(this.modelTokensDir)
+				&& !hasFiles(this.stateUsersDir)
+				&& !hasFiles(this.stateTokensDir)
+				&& !hasFiles(this.stateSessionsDir);
 	}
 
-	private boolean hasXmlFiles(File dir) {
+	private boolean hasFiles(File dir) {
 		if (!dir.exists() || !dir.isDirectory())
 			return false;
-		File[] files = dir.listFiles((d, name) -> name.endsWith(".xml"));
-		return files != null && files.length > 0;
+		File[] files = dir.listFiles();
+		if (files == null)
+			return true;
+		for (File file : files) {
+			if (file.isFile() || Files.isSymbolicLink(file.toPath()) || file.isDirectory() && hasFiles(file))
+				return true;
+		}
+		return false;
 	}
 
 	private List<File> listXmlFiles(File dir) {
-		if (!dir.exists() || !dir.isDirectory())
-			return List.of();
+		if (!dir.isDirectory())
+			throw new PrivilegeException("Required model directory is missing or unavailable: "
+					+ dir.getAbsolutePath());
 		File[] files = dir.listFiles((d, name) -> name.endsWith(".xml"));
-		if (files == null || files.length == 0)
+		if (files == null)
+			throw new PrivilegeException("Could not list model directory " + dir.getAbsolutePath());
+		if (files.length == 0)
 			return List.of();
 		List<File> list = new ArrayList<>(Arrays.asList(files));
 		list.sort(Comparator.comparing(File::getName));
@@ -749,121 +1105,370 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 
 	private void migrateMonolithicFiles() {
 		long start = System.currentTimeMillis();
-
-		File usersXml = new File(this.basePath, this.parameterMap.getOrDefault(PARAM_USERS_FILE, PARAM_USERS_FILE_DEF));
-		File rolesXml = new File(this.basePath, this.parameterMap.getOrDefault(PARAM_ROLES_FILE, PARAM_ROLES_FILE_DEF));
-		File groupsXml = new File(this.basePath,
-				this.parameterMap.getOrDefault(PARAM_GROUPS_FILE, PARAM_GROUPS_FILE_DEF));
-		File tokensXml = new File(this.basePath,
-				this.parameterMap.getOrDefault(PARAM_TOKENS_FILE, PARAM_TOKENS_FILE_DEF));
-		File sessionsXml = new File(this.basePath,
-				this.parameterMap.getOrDefault(PARAM_SESSIONS_FILE, PARAM_SESSIONS_FILE_DEF));
-
-		if (!usersXml.exists()
-				&& !rolesXml.exists()
-				&& !groupsXml.exists()
-				&& !tokensXml.exists()
-				&& (!this.persistSessions || !sessionsXml.exists()))
-			return;
-
-		logger.info("Auto-migrating monolithic privilege configuration from {}", this.basePath.getAbsolutePath());
-
 		try {
-			if (rolesXml.exists()) {
+			Properties state;
+			if (this.migrationStateFile.exists()) {
+				state = readProperties(this.migrationStateFile);
+				verifyMigrationBackup(state);
+				if ("complete".equals(state.getProperty("status"))) {
+					deleteMigratedMonolithicSources(state);
+					return;
+				}
+				if (!"in-progress".equals(state.getProperty("status"))
+						&& !"converted".equals(state.getProperty("status")))
+					throw new PrivilegeException("Invalid per-element migration state; refusing to continue");
+			} else {
+				Map<String, File> sources = monolithicFiles();
+				List<String> sourceKeys = sources.entrySet()
+						.stream()
+						.filter(entry -> entry.getValue().exists())
+						.map(Map.Entry::getKey)
+						.toList();
+				if (sourceKeys.isEmpty())
+					return;
+				if (!isModelEmpty())
+					throw new PrivilegeException(
+							"Monolithic privilege files exist beside a non-empty per-element model; manual recovery is required");
+
+				File backupDirectory = createMonolithicBackup(sources, sourceKeys);
+				state = new Properties();
+				state.setProperty("status", "in-progress");
+				state.setProperty("backup", backupDirectory.getCanonicalPath());
+				state.setProperty("sources", String.join(",", sourceKeys));
+				writePropertiesDurably(this.migrationStateFile, state);
+			}
+
+			this.migratingMonolithic = true;
+			logger.info("Auto-migrating monolithic privilege configuration from {}", this.basePath.getAbsolutePath());
+			Map<String, File> sources = monolithicFiles();
+			List<String> sourceKeys = parseKeys(state.getProperty("sources"));
+			verifyMigrationSources(state, sources, sourceKeys);
+
+			File rolesXml = sources.get("roles");
+			File groupsXml = sources.get("groups");
+			File tokensXml = sources.get("tokens");
+			File usersXml = sources.get("users");
+			File sessionsXml = sources.get("sessions");
+			List<String> migratedKeys = new ArrayList<>();
+
+			if (sourceKeys.contains("roles")) {
 				PrivilegeRolesSaxReader reader = new PrivilegeRolesSaxReader(this.verbose);
 				XmlHelper.parseDocument(rolesXml, reader, this.verbose);
-				for (Role role : reader.getRoles().values()) {
+				assertUniqueMigrationFilenames(reader.getRoles().values().stream().map(Role::getName).toList(), "role");
+				for (Role role : reader.getRoles().values())
 					writeRoleXml(role);
-				}
+				migratedKeys.add("roles");
 			}
 
-			if (groupsXml.exists()) {
+			if (sourceKeys.contains("groups")) {
 				PrivilegeGroupsSaxReader reader = new PrivilegeGroupsSaxReader(this.verbose);
 				XmlHelper.parseDocument(groupsXml, reader, this.verbose);
-				for (Group group : reader.getGroups().values()) {
+				assertUniqueMigrationFilenames(reader.getGroups().values().stream().map(Group::name).toList(), "group");
+				for (Group group : reader.getGroups().values())
 					writeGroupXml(group);
-				}
+				migratedKeys.add("groups");
 			}
 
-			if (tokensXml.exists()) {
+			if (sourceKeys.contains("tokens")) {
 				PrivilegeTokensSaxReader reader = new PrivilegeTokensSaxReader(this.verbose);
 				XmlHelper.parseDocument(tokensXml, reader, this.verbose);
+				assertUniqueMigrationFilenames(reader.getTokens().values().stream()
+						.map(PersonalAccessToken::tokenId).toList(), "token");
 				for (PersonalAccessToken token : reader.getTokens().values()) {
 					writeTokenXml(token);
 					if (token.lastUsed() != null)
 						writeTokenState(token.tokenId(), token.lastUsed());
 				}
+				migratedKeys.add("tokens");
 			}
 
-			if (usersXml.exists()) {
+			if (sourceKeys.contains("users")) {
 				PrivilegeUsersSaxReader reader = new PrivilegeUsersSaxReader(this.caseInsensitiveUsername,
 						this.verbose);
 				XmlHelper.parseDocument(usersXml, reader, this.verbose);
+				assertUniqueMigrationFilenames(reader.getUsersByUsername().values().stream()
+						.map(User::getUserId).toList(), "user");
 				for (User user : reader.getUsersByUsername().values()) {
+					if (user.getExternalIdentity() != null && !this.externalIdentitiesEnabled)
+						throw new PrivilegeException("External identities require external identity mode during migration");
 					writeUserXml(user);
 					if (!user.isHistoryEmpty())
 						writeUserState(user.getUserId(), user.getHistory());
 				}
+				migratedKeys.add("users");
 			}
 
-			if (this.persistSessions && sessionsXml.exists()) {
+			if (this.persistSessions && sourceKeys.contains("sessions")) {
 				CertificateStubsSaxReader reader = new CertificateStubsSaxReader(sessionsXml);
 				List<CertificateStub> stubs = reader.read();
-				for (CertificateStub stub : stubs) {
+				assertUniqueMigrationFilenames(stubs.stream().map(CertificateStub::getSessionId).toList(), "session");
+				for (CertificateStub stub : stubs)
 					writeSessionState(stub);
-				}
+				migratedKeys.add("sessions");
 			}
 
-			if (rolesXml.exists())
-				Files.deleteIfExists(rolesXml.toPath());
-			if (groupsXml.exists())
-				Files.deleteIfExists(groupsXml.toPath());
-			if (tokensXml.exists())
-				Files.deleteIfExists(tokensXml.toPath());
-			if (usersXml.exists())
-				Files.deleteIfExists(usersXml.toPath());
-			if (this.persistSessions && sessionsXml.exists())
-				Files.deleteIfExists(sessionsXml.toPath());
+			state.setProperty("status", "converted");
+			state.setProperty("migrated", String.join(",", migratedKeys));
+			writePropertiesDurably(this.migrationStateFile, state);
 
 			long end = System.currentTimeMillis();
 			logger.info("Migrated monolithic privilege model in {}", formatMillisecondsDuration(end - start));
-
 		} catch (Exception e) {
+			if (e instanceof RuntimeException re)
+				throw new PrivilegeException("Failed to auto-migrate monolithic configuration", re);
 			throw new PrivilegeException("Failed to auto-migrate monolithic configuration", e);
+		}
+	}
+
+	private void completeMonolithicMigration() {
+		try {
+			if (!this.migrationStateFile.isFile())
+				return;
+			Properties state = readProperties(this.migrationStateFile);
+			if ("complete".equals(state.getProperty("status")))
+				return;
+			if (!"converted".equals(state.getProperty("status")))
+				return;
+			verifyMigrationBackup(state);
+			XmlPersistenceSupport.forceDirectory(this.modelUsersDir.toPath().getParent());
+			XmlPersistenceSupport.forceDirectory(this.stateUsersDir.toPath().getParent());
+			XmlPersistenceSupport.forceDirectory(this.basePath.toPath());
+			state.setProperty("status", "complete");
+			writePropertiesDurably(this.migrationStateFile, state);
+			deleteMigratedMonolithicSources(state);
+			this.migratingMonolithic = false;
+		} catch (Exception e) {
+			throw new PrivilegeException("Failed to finalize recoverable monolithic migration", e);
+		}
+	}
+
+	private void assertUniqueMigrationFilenames(List<String> identifiers, String type) {
+		Set<String> names = new HashSet<>();
+		for (String id : identifiers) {
+			if (id == null || !names.add(FileHelper.toSafeFilename(id)))
+				throw new PrivilegeException("Duplicate or missing sanitized " + type + " filename during migration");
+		}
+	}
+
+	private Map<String, File> monolithicFiles() {
+		Map<String, File> files = new LinkedHashMap<>();
+		files.put("users", configuredMonolithicFile(PARAM_USERS_FILE, PARAM_USERS_FILE_DEF));
+		files.put("groups", configuredMonolithicFile(PARAM_GROUPS_FILE, PARAM_GROUPS_FILE_DEF));
+		files.put("roles", configuredMonolithicFile(PARAM_ROLES_FILE, PARAM_ROLES_FILE_DEF));
+		files.put("tokens", configuredMonolithicFile(PARAM_TOKENS_FILE, PARAM_TOKENS_FILE_DEF));
+		files.put("sessions", configuredMonolithicFile(PARAM_SESSIONS_FILE, PARAM_SESSIONS_FILE_DEF));
+		return files;
+	}
+
+	private File configuredMonolithicFile(String parameter, String defaultName) {
+		String name = this.parameterMap.getOrDefault(parameter, defaultName);
+		File file = new File(name);
+		return file.isAbsolute() ? file : new File(this.basePath, name);
+	}
+
+	private File createMonolithicBackup(Map<String, File> sources, List<String> sourceKeys) throws Exception {
+		File backupRoot = new File(this.basePath, "monolithic-backups");
+		Files.createDirectories(backupRoot.toPath());
+		File backupDirectory = Files.createTempDirectory(backupRoot.toPath(), "migration-").toFile();
+		Properties manifest = new Properties();
+		for (String key : sourceKeys) {
+			File source = sources.get(key);
+			if (!source.isFile())
+				throw new IOException("Monolithic source is not a regular file: " + source);
+			String backupName = switch (key) {
+				case "users" -> "PrivilegeUsers.xml";
+				case "groups" -> "PrivilegeGroups.xml";
+				case "roles" -> "PrivilegeRoles.xml";
+				case "tokens" -> "PrivilegeTokens.xml";
+				case "sessions" -> "PrivilegeSessions.xml";
+				default -> throw new IllegalArgumentException("Unknown monolithic source key: " + key);
+			};
+			Path backupPath = backupDirectory.toPath().resolve(backupName);
+			Files.copy(source.toPath(), backupPath, StandardCopyOption.COPY_ATTRIBUTES);
+			XmlPersistenceSupport.forceFile(backupPath);
+			if (Files.mismatch(source.toPath(), backupPath) != -1)
+				throw new IOException("Monolithic source backup differs from its original: " + source);
+			manifest.setProperty("source." + key, source.getCanonicalPath());
+			manifest.setProperty("file." + key, backupName);
+			manifest.setProperty("sha256." + key, sha256(backupPath));
+		}
+		manifest.setProperty("sources", String.join(",", sourceKeys));
+		manifest.setProperty("complete", "true");
+		writePropertiesDurably(new File(backupDirectory, "manifest.properties"), manifest);
+		XmlPersistenceSupport.forceDirectory(backupDirectory.toPath());
+		XmlPersistenceSupport.forceDirectory(backupRoot.toPath());
+		return backupDirectory;
+	}
+
+	private void verifyMigrationBackup(Properties state) throws IOException {
+		String backupValue = state.getProperty("backup");
+		if (isEmpty(backupValue))
+			throw new PrivilegeException("Migration state has no backup location");
+		Path base = this.basePath.getCanonicalFile().toPath();
+		Path backupRoot = base.resolve("monolithic-backups").toRealPath();
+		Path backupDirectory = Path.of(backupValue).toRealPath();
+		if (!backupRoot.startsWith(base) || !backupDirectory.startsWith(backupRoot)
+				|| !Files.isDirectory(backupDirectory) || Files.isSymbolicLink(backupDirectory))
+			throw new PrivilegeException("Migration backup is missing or outside the privilege store");
+		Properties manifest = readProperties(backupDirectory.resolve("manifest.properties").toFile());
+		if (!"true".equals(manifest.getProperty("complete")))
+			throw new PrivilegeException("Migration backup is incomplete");
+		for (String key : parseKeys(state.getProperty("sources"))) {
+			String filename = manifest.getProperty("file." + key);
+			String hash = manifest.getProperty("sha256." + key);
+			if (isEmpty(filename) || isEmpty(hash))
+				throw new PrivilegeException("Migration backup manifest is incomplete for " + key);
+			Path backupFile = backupDirectory.resolve(filename);
+			if (Path.of(filename).getNameCount() != 1 || !backupFile.toRealPath().startsWith(backupDirectory)
+					|| !Files.isRegularFile(backupFile) || Files.isSymbolicLink(backupFile)
+					|| !hash.equals(sha256(backupFile)))
+				throw new PrivilegeException("Migration backup failed integrity verification for " + key);
+		}
+	}
+
+	private void verifyMigrationSources(Properties state, Map<String, File> sources, List<String> sourceKeys)
+			throws IOException {
+		Path backupDirectory = Path.of(state.getProperty("backup"));
+		Properties manifest = readProperties(backupDirectory.resolve("manifest.properties").toFile());
+		for (String key : sourceKeys) {
+			File sourceFile = sources.get(key);
+			if (sourceFile == null || !sourceFile.isFile())
+				throw new PrivilegeException("Monolithic source disappeared during migration: " + key);
+			Path source = sourceFile.getCanonicalFile().toPath();
+			if (!source.toString().equals(manifest.getProperty("source." + key)))
+				throw new PrivilegeException("Monolithic source path changed during migration: " + key);
+			String backupName = manifest.getProperty("file." + key);
+			Path backup = backupDirectory.resolve(backupName);
+			if (Files.mismatch(source, backup) != -1)
+				throw new PrivilegeException("Monolithic source changed during migration: " + source);
+		}
+	}
+
+	private void deleteMigratedMonolithicSources(Properties state) throws IOException {
+		Properties manifest = readProperties(Path.of(state.getProperty("backup"), "manifest.properties").toFile());
+		for (String key : parseKeys(state.getProperty("migrated"))) {
+			String sourceName = manifest.getProperty("source." + key);
+			String backupName = manifest.getProperty("file." + key);
+			if (isEmpty(sourceName) || isEmpty(backupName))
+				throw new PrivilegeException("Migration manifest is incomplete for source " + key);
+			Path source = Path.of(sourceName);
+			Path backup = Path.of(state.getProperty("backup"), backupName);
+			if (!Files.exists(source))
+				continue;
+			if (Files.mismatch(source, backup) != -1)
+				throw new PrivilegeException("Monolithic source changed after backup; refusing to delete " + source);
+			Files.delete(source);
+			XmlPersistenceSupport.forceDirectory(source.getParent());
+		}
+	}
+
+	private List<String> parseKeys(String value) {
+		if (isEmpty(value))
+			return List.of();
+		return Arrays.stream(value.split(",")).map(String::trim).filter(key -> !key.isEmpty()).toList();
+	}
+
+	private Properties readProperties(File file) throws IOException {
+		Properties properties = new Properties();
+		try (InputStream input = new BufferedInputStream(Files.newInputStream(file.toPath()))) {
+			properties.load(input);
+		}
+		return properties;
+	}
+
+	private void writePropertiesDurably(File target, Properties properties) throws IOException {
+		try {
+			writeDurably(target, temporary -> {
+				try (OutputStream output = new BufferedOutputStream(Files.newOutputStream(temporary.toPath()))) {
+					properties.store(output, "Strolch privilege migration");
+				}
+			});
+		} catch (IOException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new IOException("Failed to persist migration properties", e);
+		}
+	}
+
+	private String sha256(Path file) throws IOException {
+		try {
+			MessageDigest digest = MessageDigest.getInstance("SHA-256");
+			try (InputStream input = Files.newInputStream(file)) {
+				byte[] buffer = new byte[8192];
+				int read;
+				while ((read = input.read(buffer)) != -1)
+					digest.update(buffer, 0, read);
+			}
+			return HexFormat.of().formatHex(digest.digest());
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException("SHA-256 is unavailable", e);
+		}
+	}
+
+	private void writeDurably(File targetFile, ThrowingConsumer<File> writer) throws Exception {
+		XmlPersistenceSupport.writeDurably(targetFile, writer,
+				(parent, target) -> Files.createTempFile(parent, target.getFileName() + ".", ".tmp"),
+				"Per-element persistence requires an atomic file move");
+	}
+
+	private void writePersistedFile(File targetFile, ThrowingConsumer<File> writer) throws Exception {
+		assertStoreOpen();
+		try {
+			if (this.externalIdentitiesEnabled || this.migratingMonolithic)
+				writeDurably(targetFile, writer);
+			else
+				writeAtomically(targetFile, writer);
+		} catch (Exception e) {
+			if (this.externalIdentitiesEnabled)
+				this.storageFailed = true;
+			throw e;
+		}
+	}
+
+	private void deletePersistedFile(File targetFile, String failureMessage) throws IOException {
+		assertStoreOpen();
+		try {
+			if (!Files.deleteIfExists(targetFile.toPath()))
+				return;
+			if (this.externalIdentitiesEnabled)
+				XmlPersistenceSupport.forceDirectory(targetFile.toPath().getParent());
+		} catch (IOException e) {
+			if (this.externalIdentitiesEnabled)
+				this.storageFailed = true;
+			throw new IOException(failureMessage, e);
 		}
 	}
 
 	private void writeUserXml(User user) throws Exception {
 		File targetFile = new File(this.modelUsersDir, FileHelper.toSafeFilename(user.getUserId()) + ".xml");
 		User staticUser = user.withHistory(UserHistory.EMPTY);
-		writeAtomically(targetFile, tmpFile -> new PrivilegeUsersSaxWriter(List.of(staticUser), tmpFile).write());
+		writePersistedFile(targetFile, tmpFile -> new PrivilegeUsersSaxWriter(List.of(staticUser), tmpFile).write());
 	}
 
 	private void writeTokenXml(PersonalAccessToken token) throws Exception {
 		File targetFile = new File(this.modelTokensDir, FileHelper.toSafeFilename(token.tokenId()) + ".xml");
 		PersonalAccessToken staticToken = token.withLastUsed(null);
-		writeAtomically(targetFile, tmpFile -> new PrivilegeTokensSaxWriter(List.of(staticToken), tmpFile).write());
+		writePersistedFile(targetFile, tmpFile -> new PrivilegeTokensSaxWriter(List.of(staticToken), tmpFile).write());
 	}
 
 	private void writeRoleXml(Role role) throws Exception {
 		File targetFile = new File(this.modelRolesDir, FileHelper.toSafeFilename(role.getName()) + ".xml");
-		writeAtomically(targetFile, tmpFile -> new PrivilegeRolesSaxWriter(List.of(role), tmpFile).write());
+		writePersistedFile(targetFile, tmpFile -> new PrivilegeRolesSaxWriter(List.of(role), tmpFile).write());
 	}
 
 	private void writeGroupXml(Group group) throws Exception {
 		File targetFile = new File(this.modelGroupsDir, FileHelper.toSafeFilename(group.name()) + ".xml");
-		writeAtomically(targetFile, tmpFile -> new PrivilegeGroupsSaxWriter(List.of(group), tmpFile).write());
+		writePersistedFile(targetFile, tmpFile -> new PrivilegeGroupsSaxWriter(List.of(group), tmpFile).write());
 	}
 
 	private void writeUserState(String userId, UserHistory history) throws Exception {
 		File targetFile = new File(this.stateUsersDir, FileHelper.toSafeFilename(userId) + PROPERTIES_SUFFIX);
 		if (history == null || history.isEmpty()) {
-			if (targetFile.exists() && !targetFile.delete())
-				logger.warn("Failed to delete user state file: {}", targetFile.getAbsolutePath());
+			deletePersistedFile(targetFile, "Failed to delete user state file: " + targetFile);
 			return;
 		}
 
-		writeAtomically(targetFile, tmpFile -> {
+		writePersistedFile(targetFile, tmpFile -> {
 			Properties props = new Properties();
 			if (!history.isFirstLoginEmpty())
 				props.setProperty(PROP_FIRST_LOGIN, ISO8601.toString(history.getFirstLogin()));
@@ -881,12 +1486,11 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	private void writeTokenState(String tokenId, ZonedDateTime lastUsed) throws Exception {
 		File targetFile = new File(this.stateTokensDir, FileHelper.toSafeFilename(tokenId) + PROPERTIES_SUFFIX);
 		if (lastUsed == null) {
-			if (targetFile.exists() && !targetFile.delete())
-				throw new PrivilegeException("Failed to delete token file: " + targetFile);
+			deletePersistedFile(targetFile, "Failed to delete token state file: " + targetFile);
 			return;
 		}
 
-		writeAtomically(targetFile, tmpFile -> {
+		writePersistedFile(targetFile, tmpFile -> {
 			Properties props = new Properties();
 			props.setProperty(PROP_LAST_USED, ISO8601.toString(lastUsed));
 			try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(tmpFile.toPath()))) {
@@ -897,32 +1501,50 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 
 	private void deleteUserFiles(String userId) {
 		File userXml = new File(this.modelUsersDir, FileHelper.toSafeFilename(userId) + ".xml");
-		if (userXml.exists() && !userXml.delete())
-			throw new PrivilegeException("Failed to delete user file: " + userXml);
+		try {
+			deletePersistedFile(userXml, "Failed to delete user file: " + userXml);
+		} catch (IOException e) {
+			throw new PrivilegeException("Failed to delete user file: " + userXml, e);
+		}
 		File userState = new File(this.stateUsersDir, FileHelper.toSafeFilename(userId) + PROPERTIES_SUFFIX);
-		if (userState.exists() && !userState.delete())
-			throw new PrivilegeException("Failed to delete user file: " + userState);
+		try {
+			deletePersistedFile(userState, "Failed to delete user file: " + userState);
+		} catch (IOException e) {
+			throw new PrivilegeException("Failed to delete user file: " + userState, e);
+		}
 	}
 
 	private void deleteRoleFile(String roleName) {
 		File roleXml = new File(this.modelRolesDir, FileHelper.toSafeFilename(roleName) + ".xml");
-		if (roleXml.exists() && !roleXml.delete())
-			throw new PrivilegeException("Failed to delete role file: " + roleXml);
+		try {
+			deletePersistedFile(roleXml, "Failed to delete role file: " + roleXml);
+		} catch (IOException e) {
+			throw new PrivilegeException("Failed to delete role file: " + roleXml, e);
+		}
 	}
 
 	private void deleteGroupFile(String groupName) {
 		File groupXml = new File(this.modelGroupsDir, FileHelper.toSafeFilename(groupName) + ".xml");
-		if (groupXml.exists() && !groupXml.delete())
-			throw new PrivilegeException("Failed to delete group file: " + groupXml);
+		try {
+			deletePersistedFile(groupXml, "Failed to delete group file: " + groupXml);
+		} catch (IOException e) {
+			throw new PrivilegeException("Failed to delete group file: " + groupXml, e);
+		}
 	}
 
 	private void deleteTokenFiles(String tokenId) {
 		File tokenXml = new File(this.modelTokensDir, FileHelper.toSafeFilename(tokenId) + ".xml");
-		if (tokenXml.exists() && !tokenXml.delete())
-			throw new PrivilegeException("Failed to delete token file: " + tokenXml);
+		try {
+			deletePersistedFile(tokenXml, "Failed to delete token file: " + tokenXml);
+		} catch (IOException e) {
+			throw new PrivilegeException("Failed to delete token file: " + tokenXml, e);
+		}
 		File tokenState = new File(this.stateTokensDir, FileHelper.toSafeFilename(tokenId) + PROPERTIES_SUFFIX);
-		if (tokenState.exists() && !tokenState.delete())
-			throw new PrivilegeException("Failed to delete token file: " + tokenState);
+		try {
+			deletePersistedFile(tokenState, "Failed to delete token state file: " + tokenState);
+		} catch (IOException e) {
+			throw new PrivilegeException("Failed to delete token state file: " + tokenState, e);
+		}
 	}
 
 	private UserHistory readUserState(String userId) {
@@ -973,9 +1595,13 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		File targetFile = new File(this.stateSessionsDir,
 				FileHelper.toSafeFilename(cert.getSessionId()) + PROPERTIES_SUFFIX);
 		try {
-			writeAtomically(targetFile, tmpFile -> {
+			writePersistedFile(targetFile, tmpFile -> {
 				Properties props = new Properties();
 				props.setProperty(PROP_SESSION_ID, cert.getSessionId());
+				if (cert.getUserId() != null) {
+					props.setProperty(PROP_USER_ID, cert.getUserId());
+					props.setProperty(PROP_AUTHORIZATION_VERSION, String.valueOf(cert.getAuthorizationVersion()));
+				}
 				props.setProperty(PROP_USERNAME, cert.getUsername());
 				props.setProperty(PROP_USAGE, cert.getUsage().name());
 				props.setProperty(PROP_AUTH_TOKEN, cert.getAuthTokenCrypt().buildPasswordString());
@@ -998,8 +1624,11 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 
 	private void deleteSessionFile(String sessionId) {
 		File sessionState = new File(this.stateSessionsDir, FileHelper.toSafeFilename(sessionId) + PROPERTIES_SUFFIX);
-		if (sessionState.exists() && !sessionState.delete())
-			logger.warn("Failed to delete session state file: {}", sessionState.getAbsolutePath());
+		try {
+			deletePersistedFile(sessionState, "Failed to durably delete session state file: " + sessionState);
+		} catch (IOException e) {
+			throw new PrivilegeException("Failed to durably delete session state file: " + sessionState, e);
+		}
 	}
 
 	private CertificateStub readSessionState(File targetFile) {
@@ -1012,6 +1641,8 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		}
 
 		String sessionId = props.getProperty(PROP_SESSION_ID);
+		String userId = props.getProperty(PROP_USER_ID);
+		String authorizationVersionS = props.getProperty(PROP_AUTHORIZATION_VERSION);
 		String username = props.getProperty(PROP_USERNAME);
 		String usageS = props.getProperty(PROP_USAGE);
 		String authTokenS = props.getProperty(PROP_AUTH_TOKEN);
@@ -1035,8 +1666,9 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		authTokenS = authTokenS.trim();
 		PasswordCrypt authTokenCrypt = authTokenS.startsWith("$") ? PasswordCrypt.parse(authTokenS) :
 				PasswordCrypt.parse(authTokenS, null);
+		long authorizationVersion = isEmpty(authorizationVersionS) ? -1 : Long.parseLong(authorizationVersionS);
 
-		return new CertificateStub(usage, sessionId, username, authTokenCrypt, source, locale, loginTime, lastAccess,
-				keepAlive);
+		return new CertificateStub(usage, sessionId, userId, authorizationVersion, username, authTokenCrypt, source,
+				locale, loginTime, lastAccess, keepAlive);
 	}
 }

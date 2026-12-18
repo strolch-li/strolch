@@ -20,6 +20,7 @@ import li.strolch.privilege.model.*;
 import li.strolch.privilege.model.internal.*;
 import li.strolch.privilege.policy.PrivilegePolicy;
 import li.strolch.privilege.xml.CertificateStubsSaxReader.CertificateStub;
+import li.strolch.utils.collections.Tuple;
 import li.strolch.utils.concurrent.ElementLockingHandler;
 import li.strolch.utils.dbc.DBC;
 import org.slf4j.Logger;
@@ -38,7 +39,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import static java.text.MessageFormat.format;
-import static java.util.stream.Collectors.toList;
 import static li.strolch.privilege.base.PrivilegeConstants.SESSION_ID_PREFIX;
 import static li.strolch.privilege.handler.PrivilegeCrudHandler.clearPassword;
 import static li.strolch.privilege.helper.ModelHelper.streamAllRolesForUser;
@@ -140,6 +140,7 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 	protected Future<?> persistSessionsTask;
 	protected Future<?> prunePersonalAccessTokenCacheTask;
 	protected boolean verbose;
+	private boolean stopped;
 
 	@Override
 	public SingleSignOnHandler getSsoHandler() {
@@ -252,7 +253,7 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 		PrivilegeContext prvCtx = validate(certificate);
 		prvCtx.validateAction(new SimpleRestrictable(PRIVILEGE_ACTION, PRIVILEGE_ACTION_GET_CERTIFICATES));
 
-		return this.privilegeContextMap.values().stream().map(PrivilegeContext::getCertificate).collect(toList());
+		return this.privilegeContextMap.values().stream().map(PrivilegeContext::getCertificate).toList();
 	}
 
 	@Override
@@ -425,7 +426,7 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 
 	@Override
 	public Certificate validateChallenge(String username, String challenge) throws PrivilegeException {
-		return validateChallenge(username, challenge, "unknown");
+		return validateChallenge(username, challenge, SOURCE_UNKNOWN);
 	}
 
 	@Override
@@ -452,7 +453,7 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 		Certificate certificate = buildPrivilegeContext(usage, user, userChallenge.getSource(), ZonedDateTime.now(),
 				false).getCertificate();
 
-		if (!source.equals("unknown") && !source.equals(userChallenge.getSource())) {
+		if (!source.equals(SOURCE_UNKNOWN) && !source.equals(userChallenge.getSource())) {
 			logger.warn("Challenge request and response source''s are different: request: {} to {}",
 					userChallenge.getSource(), source);
 		}
@@ -530,7 +531,8 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 						Certificate certificate = cachedEntry.context.getCertificate();
 						certificate.setLastAccess(ZonedDateTime.now());
 						synchronized (this.sessionRegistrationLock) {
-							boolean isRegistered = this.privilegeContextMap.get(certificate.getSessionId()) == cachedEntry.context;
+							boolean isRegistered = this.privilegeContextMap.get(certificate.getSessionId())
+									== cachedEntry.context;
 							if (this.personalAccessTokenCache.get(tokenId) == cachedEntry && isRegistered) {
 								cachedEntry.lastAccess = System.currentTimeMillis();
 								return certificate;
@@ -697,18 +699,177 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 				() -> internalAuthenticateSingleSignOn(user, source, keepAlive));
 	}
 
+	@Override
+	public User registerExternalIdentity(User candidate) {
+		DBC.PRE.assertNotNull("candidate must not be null", candidate);
+		DBC.PRE.assertEquals("External identities must have UserState.REMOTE", UserState.REMOTE,
+				candidate.getUserState());
+		DBC.PRE.assertNotNull("candidate must have an external identity", candidate.getExternalIdentity());
+		return this.persistenceHandler.createOrResolveExternalIdentity(candidate);
+	}
+
+	@Override
+	public User updateExternalIdentity(String userId, ExternalIdentity externalIdentity) {
+		User existing = this.persistenceHandler.getUserById(userId);
+		if (existing == null)
+			throw new IllegalArgumentException("External identity does not exist");
+		return this.lockingHandler.lockedExecuteWithResult(existing.getUsername(),
+				() -> updateExternalIdentityLocked(userId, externalIdentity));
+	}
+
+	@Override
+	public List<User> getExternalIdentities(Certificate certificate) throws PrivilegeException {
+		PrivilegeContext privilegeContext = validate(certificate);
+		privilegeContext.assertHasPrivilege(PRIVILEGE_GET_USER);
+		List<User> users = new ArrayList<>();
+		for (User user : this.persistenceHandler.getAllUsers()) {
+			if (user.getExternalIdentity() == null)
+				continue;
+			if (privilegeContext.hasPrivilege(new SimpleRestrictable(PRIVILEGE_GET_USER, new Tuple(null, user))))
+				users.add(user);
+		}
+		return List.copyOf(users);
+	}
+
+	@Override
+	public User getExternalIdentity(Certificate certificate, String userId) throws PrivilegeException {
+		PrivilegeContext privilegeContext = validate(certificate);
+		privilegeContext.assertHasPrivilege(PRIVILEGE_GET_USER);
+		User user = this.persistenceHandler.getUserById(userId);
+		if (user == null || user.getExternalIdentity() == null)
+			return null;
+		privilegeContext.validateAction(new SimpleRestrictable(PRIVILEGE_GET_USER, new Tuple(null, user)));
+		return user;
+	}
+
+	@Override
+	public User updateExternalIdentity(Certificate certificate, String userId, ExternalIdentity externalIdentity)
+			throws PrivilegeException {
+		return updateExternalControls(certificate, userId, externalIdentity, null);
+	}
+
+	@Override
+	public User updateExternalIdentity(Certificate certificate, String userId, ExternalIdentity externalIdentity,
+			long expectedVersion) throws PrivilegeException {
+		return updateExternalControls(certificate, userId, externalIdentity, expectedVersion);
+	}
+
+	private User updateExternalControls(Certificate certificate, String userId, ExternalIdentity externalIdentity,
+			Long expectedVersion) throws PrivilegeException {
+		DBC.PRE.assertNotNull("externalIdentity must not be null", externalIdentity);
+		User existing = this.persistenceHandler.getUserById(userId);
+		if (existing == null || existing.getExternalIdentity() == null)
+			return null;
+		return this.lockingHandler.lockedExecuteWithResult(existing.getUsername(), () -> {
+			PrivilegeContext privilegeContext = validate(certificate);
+			privilegeContext.assertHasPrivilege(PRIVILEGE_MODIFY_USER);
+			User current = this.persistenceHandler.getUserById(userId);
+			if (current == null || current.getExternalIdentity() == null)
+				return null;
+			if (!current.getExternalIdentity().hasSameBinding(externalIdentity))
+				throw new IllegalArgumentException("An external identity binding is immutable");
+			ExternalIdentity controls = externalIdentity.withMappedRoles(current.getExternalIdentity().mappedRoles());
+			User candidate = current
+					.withExternalIdentity(controls)
+					.withRoles(ExternalIdentityPersistenceSupport.effectiveRoles(controls));
+			privilegeContext.validateAction(
+					new SimpleRestrictable(PRIVILEGE_MODIFY_USER, new Tuple(current, candidate)));
+			if (expectedVersion != null && current.getAuthorizationVersion() != expectedVersion)
+				throw new java.util.ConcurrentModificationException("External identity access changed");
+			return updateExternalIdentityLocked(userId, controls);
+		});
+	}
+
+	private User updateExternalIdentityLocked(String userId, ExternalIdentity externalIdentity) {
+		User updated = this.persistenceHandler.updateExternalIdentity(userId, externalIdentity);
+		invalidateSessionsForUserId(userId);
+		persistSessionsImmediately();
+		persistModelIfAutoPersistEnabled();
+		return updated;
+	}
+
+	@Override
+	public Certificate authenticateExternalIdentity(String userId, Set<String> mappedRoles, String source,
+			boolean keepAlive) throws AccessDeniedException {
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		DBC.PRE.assertNotNull("mappedRoles must not be null", mappedRoles);
+		DBC.PRE.assertNotEmpty("source must not be empty!", source);
+		User registered = this.persistenceHandler.getUserById(userId);
+		if (registered == null || registered.getExternalIdentity() == null)
+			throw new AccessDeniedException("The external identity is not registered");
+		return this.lockingHandler.lockedExecuteWithResult(registered.getUsername(),
+				() -> internalAuthenticateExternalIdentity(userId, mappedRoles, source, keepAlive));
+	}
+
+	protected Certificate internalAuthenticateExternalIdentity(String userId, Set<String> mappedRoles, String source,
+			boolean keepAlive) throws AccessDeniedException {
+		User before = this.persistenceHandler.getUserById(userId);
+		if (before == null || before.getExternalIdentity() == null || before.getUserState() != UserState.REMOTE)
+			throw new AccessDeniedException("The external identity is not registered or not remote");
+
+		User user;
+		try {
+			user = this.persistenceHandler.applyExternalIdentityRoles(userId, mappedRoles);
+		} catch (RuntimeException e) {
+			logger.error("Failed to apply external identity roles for user ID {}", userId, e);
+			throw new AccessDeniedException("Failed to apply external identity roles");
+		}
+
+		if (user.getAuthorizationVersion() != before.getAuthorizationVersion()) {
+			logger.info("Effective roles of external identity {} changed; invalidating existing sessions",
+					user.getUsername());
+			invalidateSessionsForUserId(userId);
+			persistSessionsImmediately();
+		}
+
+		if (user.getExternalIdentity().blocked())
+			throw new AccessDeniedException("The external identity is blocked");
+		if (user.getRoles().isEmpty())
+			throw new ExternalIdentityPendingException(userId);
+
+		UserHistory history = user.getHistory().withLastLogin(ZonedDateTime.now());
+		if (history.isFirstLoginEmpty())
+			history = history.withFirstLogin(ZonedDateTime.now());
+		try {
+			// fails if the identity's local controls were changed concurrently, in which case no session is issued
+			if (!this.persistenceHandler.updateUserState(user.withHistory(history)))
+				throw new IllegalStateException("External identity changed concurrently");
+		} catch (RuntimeException _) {
+			logger.warn("External identity {} changed during authentication; denying session", user.getUsername());
+			throw new AccessDeniedException("The external identity changed during authentication");
+		}
+		persistModelIfAutoPersistEnabled();
+		user = this.persistenceHandler.getUserById(userId);
+
+		Certificate certificate = buildPrivilegeContext(Usage.ANY, user, source, ZonedDateTime.now(),
+				keepAlive).getCertificate();
+		if (this.persistSessions) {
+			this.persistenceHandler.addSession(certificate);
+			persistSessionsAsync();
+		}
+
+		logger.info("External identity {} authenticated: {}", user.getUsername(), certificate);
+		return certificate;
+	}
+
 	protected Certificate internalAuthenticateSingleSignOn(User user, String source, boolean keepAlive)
 			throws PrivilegeException {
 
 		DBC.PRE.assertEquals("SSO Users must have UserState.REMOTE!", UserState.REMOTE, user.getUserState());
+		if (user.getExternalIdentity() != null)
+			throw new AccessDeniedException("Verified external identities must use the dedicated registration path");
 		UserHistory history = user.getHistory();
 		history = history.withLastLogin(ZonedDateTime.now());
 
 		// persist this user
 		User internalUser = this.persistenceHandler.getUser(user.getUsername());
+		if (internalUser != null && internalUser.getExternalIdentity() != null)
+			throw new AccessDeniedException("A linked external identity cannot be reconciled through generic SSO");
 		if (internalUser == null) {
 			if (user.getUserId() != null)
 				internalUser = this.persistenceHandler.getUserById(user.getUserId());
+			if (internalUser != null && internalUser.getExternalIdentity() != null)
+				throw new AccessDeniedException("A linked external identity cannot be reconciled through generic SSO");
 
 			if (internalUser == null) {
 				// from single-sign-on we don't necessarily have a user ID, so if it is null, update it
@@ -854,6 +1015,16 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 		}
 	}
 
+	protected void persistSessionsImmediately() {
+		if (this.persistSessionsTask != null)
+			this.persistSessionsTask.cancel(false);
+		try {
+			this.persistenceHandler.persist();
+		} catch (Exception e) {
+			logger.error("Failed to persist session revocation", e);
+		}
+	}
+
 	protected void loadSessions() {
 		if (!this.persistSessions) {
 			logger.info("Persisting of sessions not enabled, so not loading!.");
@@ -873,33 +1044,39 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 			return;
 		}
 
-		boolean removedLegacySessions = false;
+		boolean removedSessions = false;
 		for (CertificateStub stub : certificateStubs) {
 			if (!stub.getSessionId().startsWith(SESSION_ID_PREFIX)) {
 				logger.info("Discarding persisted session for user {} due to legacy session ID format",
 						stub.getUsername());
 				this.persistenceHandler.removeSession(stub.getSessionId());
-				removedLegacySessions = true;
+				removedSessions = true;
 				continue;
 			}
 
 			String username = stub.getUsername();
-			User user = this.persistenceHandler.getUser(username);
-			if (user == null) {
-				logger.error("Ignoring session data for missing user {}", username);
+			User user = stub.getUserId() == null || stub.getAuthorizationVersion() < 0 ? null :
+					this.persistenceHandler.getUserById(stub.getUserId());
+			if (user == null
+					|| !user.getUserId().equals(stub.getUserId())
+					|| user.getAuthorizationVersion() != stub.getAuthorizationVersion()) {
+				logger.info("Discarding persisted session without a matching stable user binding for {}", username);
 				this.persistenceHandler.removeSession(stub.getSessionId());
+				removedSessions = true;
 				continue;
 			}
 
 			if (user.getUserState() == UserState.DISABLED || user.getUserState() == UserState.EXPIRED) {
 				logger.error("Ignoring session data for disabled/expired user {}", username);
 				this.persistenceHandler.removeSession(stub.getSessionId());
+				removedSessions = true;
 				continue;
 			}
 
 			if (streamAllRolesForUser(this.persistenceHandler, user).findAny().isEmpty()) {
 				logger.error("Ignoring session data for user {} which has no roles or groups defined!", username);
 				this.persistenceHandler.removeSession(stub.getSessionId());
+				removedSessions = true;
 				continue;
 			}
 
@@ -907,13 +1084,8 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 			buildPrivilegeContext(user, stub);
 		}
 
-		if (removedLegacySessions) {
-			try {
-				this.persistenceHandler.persist();
-			} catch (Exception e) {
-				logger.error("Failed to persist removal of legacy sessions", e);
-			}
-		}
+		if (removedSessions)
+			persistSessionsImmediately();
 
 		logger.info("Loaded {} sessions.", this.privilegeContextMap.size());
 	}
@@ -1015,12 +1187,12 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 			privilegeContext = this.privilegeContextMap.remove(certificate.getSessionId());
 			if (this.sessionCache != null)
 				this.sessionCache.remove(certificate.getSessionId());
-			this.personalAccessTokenCache.entrySet().removeIf(entry -> entry
-					.getValue()
-					.context
-					.getCertificate()
-					.getSessionId()
-					.equals(certificate.getSessionId()));
+			this.personalAccessTokenCache
+					.entrySet()
+					.removeIf(entry -> entry.getValue().context
+							.getCertificate()
+							.getSessionId()
+							.equals(certificate.getSessionId()));
 		}
 		if (privilegeContext == null)
 			return false;
@@ -1069,14 +1241,8 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 			Certificate cert = cachedEntry.context.getCertificate();
 			PasswordCrypt authTokenCrypt = cert.getAuthTokenCrypt();
 			if (authTokenCrypt != null && cachedEntry.matches(tokenValue, authTokenCrypt.salt())) {
-				// validate that challenge certificate is not expired (1 hour only)
-				if (cert.getUsage().isSingle() || cert.getUsage().isSetPassword()) {
-					ZonedDateTime dateTime = cert.getLoginTime();
-					if (dateTime.plusHours(1).isBefore(ZonedDateTime.now())) {
-						invalidate(cert);
-						throw new NotAuthenticatedException("Certificate has already expired!");
-					}
-				}
+				validateStableSessionBinding(cachedEntry.context);
+				validateChallengeExpiration(cert);
 
 				// assert source did not change
 				if (this.disallowSourceChange && !source.equals(SOURCE_UNKNOWN) && !cert.getSource().equals(source)) {
@@ -1128,15 +1294,8 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 			logger.error("Failed to hash session token for comparison", e);
 			throw new AccessDeniedException("Failed to validate authentication token!");
 		}
-
-		// validate that challenge certificate is not expired (1 hour only)
-		if (sessionCertificate.getUsage().isSingle() || sessionCertificate.getUsage().isSetPassword()) {
-			ZonedDateTime dateTime = sessionCertificate.getLoginTime();
-			if (dateTime.plusHours(1).isBefore(ZonedDateTime.now())) {
-				invalidate(sessionCertificate);
-				throw new NotAuthenticatedException("Certificate has already expired!");
-			}
-		}
+		validateStableSessionBinding(privilegeContext);
+		validateChallengeExpiration(sessionCertificate);
 
 		// assert source did not change
 		if (this.disallowSourceChange && !source.equals(SOURCE_UNKNOWN) && !sessionCertificate
@@ -1220,15 +1379,8 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 			msg = format(msg, certificate.getSessionId());
 			throw new PrivilegeException(msg);
 		}
-
-		// validate that challenge certificate is not expired (1 hour only) 
-		if (sessionCertificate.getUsage().isSingle() || sessionCertificate.getUsage().isSetPassword()) {
-			ZonedDateTime dateTime = sessionCertificate.getLoginTime();
-			if (dateTime.plusHours(1).isBefore(ZonedDateTime.now())) {
-				invalidate(sessionCertificate);
-				throw new NotAuthenticatedException("Certificate has already expired!");
-			}
-		}
+		validateStableSessionBinding(privilegeContext);
+		validateChallengeExpiration(sessionCertificate);
 
 		certificate.setLastAccess(ZonedDateTime.now());
 		if (this.persistSessions && certificate.getUsage().isAny() && !certificate.getUserState().isSystem()) {
@@ -1243,6 +1395,17 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 		}
 
 		return privilegeContext;
+	}
+
+	private void validateChallengeExpiration(Certificate certificate) {
+		// challenge certificates are valid for one hour only
+		if (certificate.getUsage().isSingle() || certificate.getUsage().isSetPassword()) {
+			ZonedDateTime expirationTime = certificate.getLoginTime().plusHours(1);
+			if (expirationTime.isBefore(ZonedDateTime.now())) {
+				invalidate(certificate);
+				throw new NotAuthenticatedException("Certificate has already expired!");
+			}
+		}
 	}
 
 	@Override
@@ -1288,7 +1451,9 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 	}
 
 	@Override
-	public void start() {
+	public synchronized void start() {
+		if (this.stopped)
+			throw new IllegalStateException("A stopped privilege handler cannot be restarted");
 		this.lockingHandler.start();
 
 		this.prunePersonalAccessTokenCacheTask = this.executorService.scheduleAtFixedRate(
@@ -1304,12 +1469,23 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 	}
 
 	@Override
-	public void stop() {
-		this.lockingHandler.stop();
+	public synchronized void stop() {
+		if (this.stopped)
+			return;
+		this.stopped = true;
+		try {
+			this.lockingHandler.stop();
 
-		if (this.prunePersonalAccessTokenCacheTask != null) {
-			this.prunePersonalAccessTokenCacheTask.cancel(true);
-			this.prunePersonalAccessTokenCacheTask = null;
+			if (this.prunePersonalAccessTokenCacheTask != null) {
+				this.prunePersonalAccessTokenCacheTask.cancel(true);
+				this.prunePersonalAccessTokenCacheTask = null;
+			}
+		} finally {
+			if (this.persistSessionsTask != null) {
+				this.persistSessionsTask.cancel(false);
+				this.persistSessionsTask = null;
+			}
+			this.persistenceHandler.close();
 		}
 	}
 
@@ -1428,7 +1604,7 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 		} else {
 			try {
 				this.privilegeConflictResolution = PrivilegeConflictResolution.valueOf(privilegeConflictResolutionS);
-			} catch (Exception e) {
+			} catch (Exception _) {
 				String msg = "Parameter {0} has illegal value {1}.";
 				msg = format(msg, PARAM_PRIVILEGE_CONFLICT_RESOLUTION, privilegeConflictResolutionS);
 				throw new PrivilegeModelException(msg);
@@ -1466,7 +1642,7 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 	void invalidateSessionsFor(User user) {
 		List<PrivilegeContext> contexts = new ArrayList<>(this.privilegeContextMap.values());
 		for (PrivilegeContext ctx : contexts) {
-			if (ctx.getUsername().equals(user.getUsername()))
+			if (ctx.getCertificate().getUserId().equals(user.getUserId()))
 				invalidate(ctx.getCertificate());
 		}
 
@@ -1481,13 +1657,42 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 	void updateExistingSessionsForUser(User newUser, boolean persistSessions) {
 		List<PrivilegeContext> contexts = new ArrayList<>(this.privilegeContextMap.values());
 		for (PrivilegeContext ctx : contexts) {
-			if (!ctx.getUsername().equals(newUser.getUsername()))
+			if (!ctx.getCertificate().getUserId().equals(newUser.getUserId()))
 				continue;
+			User currentUser = this.persistenceHandler.getUserById(newUser.getUserId());
+			if (currentUser == null || currentUser.getAuthorizationVersion() != ctx
+					.getCertificate()
+					.getAuthorizationVersion()) {
+				invalidate(ctx.getCertificate());
+				continue;
+			}
 			replacePrivilegeContextForCert(newUser, ctx.getCertificate());
 		}
 
 		if (persistSessions)
 			persistSessionsAsync();
+	}
+
+	private void invalidateSessionsForUserId(String userId) {
+		List<PrivilegeContext> contexts = new ArrayList<>(this.privilegeContextMap.values());
+		for (PrivilegeContext context : contexts) {
+			if (Objects.equals(context.getCertificate().getUserId(), userId))
+				invalidate(context.getCertificate());
+		}
+	}
+
+	private void validateStableSessionBinding(PrivilegeContext context) throws NotAuthenticatedException {
+		Certificate certificate = context.getCertificate();
+		User currentUser = certificate.getUserId() == null ? null :
+				this.persistenceHandler.getUserById(certificate.getUserId());
+		if (currentUser == null
+				|| !currentUser.getUserId().equals(certificate.getUserId())
+				|| currentUser.getAuthorizationVersion() != certificate.getAuthorizationVersion()
+				|| currentUser.getUserState() != certificate.getUserState()) {
+			invalidate(certificate);
+			throw new NotAuthenticatedException(
+					"Session no longer matches the persisted user identity or authorization");
+		}
 	}
 
 	/**

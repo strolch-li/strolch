@@ -131,7 +131,8 @@ public class PrivilegeContextBuilder {
 
 		Certificate certificate = new Certificate(usage, sessionId, user.getUserId(), user.getUsername(),
 				user.getFirstname(), user.getLastname(), user.getUserState(), authTokenCrypt, authToken, source,
-				loginTime, keepAlive, user.getLocale(), this.groups, this.rolesWithGroupRoles, this.properties);
+				loginTime, keepAlive, user.getLocale(), this.groups, this.rolesWithGroupRoles, this.properties,
+				user.getAuthorizationVersion());
 
 		if (this.privilegeHandler.verbose)
 			logger.info("Created PrivilegeContext for user {} with groups {} with roles {} with properties {}",
@@ -289,7 +290,7 @@ public class PrivilegeContextBuilder {
 		// for strict, we have to throw an exception
 		if (this.conflictResolution.isStrict())
 			throw new PrivilegeModelException(
-					format("User/Group " + name + " has conflicts for privilege {0} with role {1}", privilegeName,
+					format("User/Group {0} has conflicts for privilege {1} with role {2}", name, privilegeName,
 							role.name()));
 
 		// merge privileges

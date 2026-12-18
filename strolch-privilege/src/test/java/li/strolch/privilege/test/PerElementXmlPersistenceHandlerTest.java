@@ -16,11 +16,14 @@
 
 package li.strolch.privilege.test;
 
+import li.strolch.privilege.base.PrivilegeException;
 import li.strolch.privilege.handler.PerElementXmlPersistenceHandler;
+import li.strolch.privilege.handler.XmlPersistenceHandler;
 import li.strolch.privilege.model.*;
 import li.strolch.privilege.model.internal.*;
 import li.strolch.privilege.xml.CertificateStubsSaxReader.CertificateStub;
 import li.strolch.privilege.xml.CertificateStubsSaxWriter;
+import li.strolch.privilege.xml.PrivilegeUsersSaxWriter;
 import li.strolch.utils.helper.FileHelper;
 import li.strolch.utils.iso8601.ISO8601;
 import org.junit.jupiter.api.AfterAll;
@@ -32,11 +35,13 @@ import java.io.File;
 import java.io.InputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static li.strolch.privilege.helper.XmlConstants.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -115,6 +120,657 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 	}
 
 	@Test
+	public void shouldBackUpMonolithicFilesBeforeMigration() throws Exception {
+		String target = "PerElementMigrationBackupTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, byte[]> originals = new HashMap<>();
+		for (String filename : List.of("PrivilegeUsers.xml", "PrivilegeGroups.xml", "PrivilegeRoles.xml")) {
+			File original = new File(basePath, filename);
+			originals.put(filename, Files.readAllBytes(original.toPath()));
+		}
+
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			handler.initialize(perElementParameters(basePath, true, true));
+
+			File backupRoot = new File(basePath, "monolithic-backups");
+			File[] backups = backupRoot.listFiles(File::isDirectory);
+			assertNotNull(backups, "Migration backup directory must exist");
+			assertEquals(1, backups.length, "Migration must create one unique backup directory");
+			assertTrue(new File(backups[0], "manifest.properties").isFile(), "Backup manifest must be present");
+			for (Map.Entry<String, byte[]> entry : originals.entrySet()) {
+				File backup = new File(backups[0], entry.getKey());
+				assertTrue(backup.isFile(), "Backup must contain " + entry.getKey());
+				assertArrayEquals(entry.getValue(), Files.readAllBytes(backup.toPath()),
+						"Backup must preserve exact bytes for " + entry.getKey());
+			}
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldRestoreTheArchivedMonolithicStoreForRollback() throws Exception {
+		String target = "PerElementMigrationRollbackTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, byte[]> originals = new LinkedHashMap<>();
+		for (String filename : List.of("PrivilegeUsers.xml", "PrivilegeGroups.xml", "PrivilegeRoles.xml")) {
+			File original = new File(basePath, filename);
+			originals.put(filename, Files.readAllBytes(original.toPath()));
+		}
+		PerElementXmlPersistenceHandler perElement = new PerElementXmlPersistenceHandler();
+		XmlPersistenceHandler monolithic = new XmlPersistenceHandler();
+		try {
+			perElement.initialize(perElementParameters(basePath, true, true));
+			perElement.close();
+
+			File backupRoot = new File(basePath, "monolithic-backups");
+			File[] backups = backupRoot.listFiles(File::isDirectory);
+			assertNotNull(backups);
+			assertEquals(1, backups.length);
+			Properties manifest;
+			try (InputStream input = Files.newInputStream(new File(backups[0], "manifest.properties").toPath())) {
+				manifest = new Properties();
+				manifest.load(input);
+			}
+			for (Map.Entry<String, byte[]> entry : originals.entrySet()) {
+				String key = switch (entry.getKey()) {
+					case "PrivilegeUsers.xml" -> "users";
+					case "PrivilegeGroups.xml" -> "groups";
+					case "PrivilegeRoles.xml" -> "roles";
+					default -> throw new IllegalStateException("Unexpected source file " + entry.getKey());
+				};
+				Path originalPath = Path.of(manifest.getProperty("source." + key));
+				assertEquals(new File(basePath, entry.getKey()).getCanonicalFile().toPath(), originalPath);
+				assertFalse(Files.exists(originalPath), "Converted monolithic source should be archived");
+				Path archived = backups[0].toPath().resolve(manifest.getProperty("file." + key));
+				assertArrayEquals(entry.getValue(), Files.readAllBytes(archived));
+				Files.copy(archived, originalPath);
+			}
+
+			monolithic.initialize(Map.of(PARAM_BASE_PATH, basePath.getAbsolutePath(),
+					PARAM_EXTERNAL_IDENTITIES_ENABLED, "true", PARAM_PERSIST_SESSIONS, "true"));
+			assertEquals(UserState.ENABLED, monolithic.getUser("admin").getUserState());
+		} finally {
+			perElement.close();
+			monolithic.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldKeepMonolithicSourcesWhenBackupCannotBeCreated() throws Exception {
+		String target = "PerElementMigrationBackupFailureTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, byte[]> originals = new HashMap<>();
+		for (String filename : List.of("PrivilegeUsers.xml", "PrivilegeGroups.xml", "PrivilegeRoles.xml")) {
+			File original = new File(basePath, filename);
+			originals.put(filename, Files.readAllBytes(original.toPath()));
+		}
+		Files.writeString(new File(basePath, "monolithic-backups").toPath(), "not a directory");
+
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			assertThrows(PrivilegeException.class,
+					() -> handler.initialize(perElementParameters(basePath, true, false)));
+			for (Map.Entry<String, byte[]> entry : originals.entrySet()) {
+				assertArrayEquals(entry.getValue(), Files.readAllBytes(new File(basePath, entry.getKey()).toPath()),
+						"Failed backup must leave " + entry.getKey() + " untouched");
+			}
+			assertFalse(new File(basePath, "model/users/1.xml").exists(),
+					"Migration must not write per-element users before the backup exists");
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldKeepBackupAndSourcesWhenMonolithicMigrationFails() throws Exception {
+		String target = "PerElementMigrationParseFailureTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		File usersFile = new File(basePath, "PrivilegeUsers.xml");
+		Files.writeString(usersFile.toPath(), "not valid XML");
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			assertThrows(PrivilegeException.class,
+					() -> handler.initialize(perElementParameters(basePath, true, false)));
+			assertTrue(usersFile.isFile(), "Failed migration must retain its source file");
+			File backupRoot = new File(basePath, "monolithic-backups");
+			File[] backups = backupRoot.listFiles(File::isDirectory);
+			assertNotNull(backups);
+			assertEquals(1, backups.length);
+			assertArrayEquals(Files.readAllBytes(usersFile.toPath()),
+					Files.readAllBytes(new File(backups[0], "PrivilegeUsers.xml").toPath()));
+			Properties state;
+			try (InputStream input = Files.newInputStream(new File(basePath, ".per-element-migration.properties").toPath())) {
+				state = new Properties();
+				state.load(input);
+			}
+			assertEquals("in-progress", state.getProperty("status"),
+					"A failed conversion must never be marked complete");
+			PerElementXmlPersistenceHandler withoutMigration = new PerElementXmlPersistenceHandler();
+			try {
+				assertThrows(PrivilegeException.class,
+						() -> withoutMigration.initialize(perElementParameters(basePath, false, false)),
+						"Disabling automatic migration must not load a partial conversion");
+			} finally {
+				withoutMigration.close();
+			}
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldHoldExclusiveExternalIdentityStoreLockUntilClosed() {
+		String target = "PerElementExternalIdentityLockTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, String> params = perElementParameters(basePath, false, true);
+		PerElementXmlPersistenceHandler first = new PerElementXmlPersistenceHandler();
+		PerElementXmlPersistenceHandler competing = new PerElementXmlPersistenceHandler();
+		PerElementXmlPersistenceHandler afterClose = new PerElementXmlPersistenceHandler();
+		try {
+			first.initialize(params);
+			assertThrows(PrivilegeException.class, () -> competing.initialize(params),
+					"A second process/handler must fail closed while the store is owned");
+			first.close();
+			afterClose.initialize(params);
+		} finally {
+			first.close();
+			competing.close();
+			afterClose.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldExcludePerElementWriterInAnotherProcess() throws Exception {
+		String target = "PerElementSeparateProcessLockTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		PerElementXmlPersistenceHandler owner = new PerElementXmlPersistenceHandler();
+		try {
+			owner.initialize(perElementParameters(basePath, false, false));
+			assertEquals(23, runLockProbe(basePath));
+			owner.close();
+			assertEquals(0, runLockProbe(basePath));
+		} finally {
+			owner.close();
+			removeConfigs(target);
+		}
+	}
+
+	private static int runLockProbe(File basePath) throws Exception {
+		String javaExecutable = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+		String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+		Process process = new ProcessBuilder(javaExecutable, "-cp", classpath, LockProbe.class.getName(),
+				basePath.getAbsolutePath()).redirectErrorStream(true).start();
+		try {
+			assertTrue(process.waitFor(20, TimeUnit.SECONDS), "Child process did not finish its lock probe");
+			int exit = process.exitValue();
+			String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			assertTrue(exit == 0 || exit == 23, output);
+			return exit;
+		} finally {
+			if (process.isAlive()) {
+				process.destroyForcibly();
+				process.waitFor();
+			}
+		}
+	}
+
+	public static class LockProbe {
+		public static void main(String[] args) {
+			PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+			try {
+				handler.initialize(perElementParameters(new File(args[0]), false, false));
+			} catch (PrivilegeException e) {
+				System.exit(23);
+			} finally {
+				handler.close();
+			}
+		}
+	}
+
+	@Test
+	public void shouldExcludeMonolithicAndPerElementWritersInEitherOrder() {
+		String target = "PerElementMixedWriterLockTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, String> xmlParams = Map.of(PARAM_BASE_PATH, basePath.getAbsolutePath());
+		Map<String, String> perElementParams = perElementParameters(basePath, false, false);
+		XmlPersistenceHandler xml = new XmlPersistenceHandler();
+		PerElementXmlPersistenceHandler competingPerElement = new PerElementXmlPersistenceHandler();
+		PerElementXmlPersistenceHandler perElement = new PerElementXmlPersistenceHandler();
+		try {
+			xml.initialize(xmlParams);
+			assertThrows(PrivilegeException.class, () -> competingPerElement.initialize(perElementParams));
+			xml.close();
+			perElement.initialize(perElementParams);
+			XmlPersistenceHandler competing = new XmlPersistenceHandler();
+			try {
+				assertThrows(PrivilegeException.class, () -> competing.initialize(xmlParams));
+			} finally {
+				competing.close();
+			}
+		} finally {
+			xml.close();
+			competingPerElement.close();
+			perElement.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldMigrateExistingExternalIdentityAndPersistedSession() throws Exception {
+		String target = "PerElementOidcMigrationTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		XmlPersistenceHandler monolithic = new XmlPersistenceHandler();
+		PerElementXmlPersistenceHandler perElement = new PerElementXmlPersistenceHandler();
+		try {
+			monolithic.initialize(Map.of(PARAM_BASE_PATH, basePath.getAbsolutePath(),
+					PARAM_EXTERNAL_IDENTITIES_ENABLED, "true", PARAM_PERSIST_SESSIONS, "true"));
+			ExternalIdentity identity = new ExternalIdentity("https://issuer.example/tenant", "subject-123", false, null);
+			User user = monolithic.createOrResolveExternalIdentity(externalUser("external-migrate", identity));
+			user = monolithic.applyExternalIdentityRoles(user.getUserId(), Set.of("AppUser"));
+			user = monolithic.updateExternalIdentity(user.getUserId(),
+					user.getExternalIdentity().withRoleOverride(Set.of("AppUser")));
+			Certificate certificate = new Certificate(Usage.ANY, "migrated-oidc-session", user.getUserId(),
+					user.getUsername(), user.getFirstname(), user.getLastname(), UserState.REMOTE,
+					new PasswordCrypt(new byte[]{1, 2}, new byte[]{3, 4}, "PBKDF2WithHmacSHA512", 10000, 256),
+					"test-token", "127.0.0.1", ZonedDateTime.now(), false,
+					Locale.ENGLISH, Set.of(), user.getRoles(), Map.of(), user.getAuthorizationVersion());
+			monolithic.addSession(certificate);
+			monolithic.persist();
+			assertEquals(1, new li.strolch.privilege.xml.CertificateStubsSaxReader(
+					new File(basePath, "PrivilegeSessions.xml")).read().size());
+			byte[] usersBefore = Files.readAllBytes(new File(basePath, "PrivilegeUsers.xml").toPath());
+			monolithic.close();
+
+			perElement.initialize(perElementParameters(basePath, true, true));
+			User migrated = perElement.getUserById(user.getUserId());
+			assertNotNull(migrated);
+			assertEquals(user.getExternalIdentity(), migrated.getExternalIdentity());
+			assertEquals(user.getAuthorizationVersion(), migrated.getAuthorizationVersion());
+			assertEquals(Set.of("AppUser"), migrated.getRoles());
+			assertEquals("migrated-oidc-session", perElement.getAllSessions().getFirst().getSessionId());
+			File[] backups = new File(basePath, "monolithic-backups").listFiles(File::isDirectory);
+			assertNotNull(backups);
+			assertEquals(1, backups.length);
+			assertArrayEquals(usersBefore, Files.readAllBytes(new File(backups[0], "PrivilegeUsers.xml").toPath()));
+		} finally {
+			monolithic.close();
+			perElement.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldRejectCollidingSanitizedUserIdsWithoutOverwriting() {
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
+		User first = localUser("filename/a", "filename-first");
+		User second = localUser("filename?a", "filename-second");
+		handler.addUser(first);
+		try {
+			assertThrows(IllegalStateException.class, () -> handler.addUser(second));
+			handler.reload();
+			assertNotNull(handler.getUser("filename-first"));
+			assertNull(handler.getUser("filename-second"));
+		} finally {
+			handler.removeUserById(first.getUserId());
+		}
+	}
+
+	@Test
+	public void shouldNotCompleteMigrationWithCollidingSanitizedUserIds() throws Exception {
+		String target = "PerElementMigrationFilenameCollisionTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		File users = new File(basePath, "PrivilegeUsers.xml");
+		new PrivilegeUsersSaxWriter(List.of(localUser("filename/a", "filename-first"),
+				localUser("filename?a", "filename-second")), users).write();
+		byte[] original = Files.readAllBytes(users.toPath());
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			assertThrows(PrivilegeException.class,
+					() -> handler.initialize(perElementParameters(basePath, true, true)));
+			assertArrayEquals(original, Files.readAllBytes(users.toPath()));
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	private static User localUser(String id, String username) {
+		return new User(id, username, new PasswordCrypt(new byte[]{1, 2}, new byte[]{3, 4},
+				"PBKDF2WithHmacSHA512", 10000, 256), "Local", "User", UserState.ENABLED, Set.of(),
+				Set.of("AppUser"), Locale.ENGLISH, Map.of(), false, UserHistory.EMPTY);
+	}
+
+	@Test
+	public void shouldFailClosedAfterExternalAuthorizationStorageFailure() throws Exception {
+		String target = "PerElementExternalStorageFailureTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			handler.initialize(perElementParameters(basePath, true, true));
+			User user = handler.createOrResolveExternalIdentity(externalUser("storage-failure",
+					new ExternalIdentity("https://issuer.example", "storage-failure", false, null)));
+			user = handler.applyExternalIdentityRoles(user.getUserId(), Set.of("AppUser"));
+			Path userFile = new File(basePath, "model/users/" + user.getUserId() + ".xml").toPath();
+			Files.move(userFile, userFile.resolveSibling("saved-user.xml"));
+			Files.createDirectory(userFile);
+			User existing = user;
+			assertThrows(PrivilegeException.class, () -> handler.updateExternalIdentity(existing.getUserId(),
+					existing.getExternalIdentity().withBlocked(true)));
+			assertThrows(IllegalStateException.class, () -> handler.getUserById(existing.getUserId()),
+					"After an uncertain write, existing sessions must not validate against stale in-memory roles");
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldPersistExternalIdentityAndAccessControlsAcrossRestart() throws Exception {
+		String target = "PerElementExternalIdentityTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, String> params = perElementParameters(basePath, true, true);
+		ExternalIdentity identity = new ExternalIdentity("https://issuer.example", "subject-1", false, null);
+		User candidate = externalUser("oidc-subject-1", identity);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		User created;
+		try {
+			handler.initialize(params);
+			created = handler.createOrResolveExternalIdentity(candidate);
+			assertNotNull(created.getUserId());
+			assertSame(created, handler.createOrResolveExternalIdentity(candidate));
+			assertSame(created, handler.createOrResolveExternalIdentity(externalUser("renamed-provider-name",
+					new ExternalIdentity(identity.issuer(), identity.subject(), false, null))));
+			assertThrows(IllegalStateException.class, () -> handler.createOrResolveExternalIdentity(externalUser(
+					created.getUsername(), new ExternalIdentity(identity.issuer(), "different-subject", false, null))));
+			User localAdmin = handler.getUser("admin");
+			assertThrows(IllegalStateException.class, () -> handler.createOrResolveExternalIdentity(externalUser("admin",
+					new ExternalIdentity(identity.issuer(), "admin-collision", false, null))));
+			assertSame(localAdmin, handler.getUser("admin"), "An external identity must not replace the local admin");
+
+			User mapped = handler.applyExternalIdentityRoles(created.getUserId(), Set.of("AppUser"));
+			assertEquals(Set.of("AppUser"), mapped.getRoles());
+			assertEquals(1, mapped.getAuthorizationVersion());
+
+			User overridden = handler.updateExternalIdentity(created.getUserId(),
+					mapped.getExternalIdentity().withRoleOverride(Set.of()));
+			assertTrue(overridden.getRoles().isEmpty(), "An empty override must deny all mapped roles");
+			User unoverridden = handler.updateExternalIdentity(created.getUserId(),
+					overridden.getExternalIdentity().clearRoleOverride());
+			assertEquals(Set.of("AppUser"), unoverridden.getRoles(), "Clearing the override restores mapped roles");
+			assertFalse(handler.updateUserState(mapped),
+					"A stale login must not restore an older authorization version after an override is cleared");
+			assertEquals(unoverridden.getAuthorizationVersion(),
+					handler.getUserById(created.getUserId()).getAuthorizationVersion());
+			User blocked = handler.updateExternalIdentity(created.getUserId(),
+					unoverridden.getExternalIdentity().withBlocked(true));
+			assertTrue(blocked.getRoles().isEmpty());
+		} finally {
+			handler.close();
+		}
+
+		PerElementXmlPersistenceHandler restarted = new PerElementXmlPersistenceHandler();
+		try {
+			restarted.initialize(params);
+			User loaded = restarted.getUserById(created.getUserId());
+			assertNotNull(loaded);
+			assertEquals(identity.issuer(), loaded.getExternalIdentity().issuer());
+			assertEquals(identity.subject(), loaded.getExternalIdentity().subject());
+			assertTrue(loaded.getExternalIdentity().blocked());
+			assertEquals(Set.of("AppUser"), loaded.getExternalIdentity().mappedRoles());
+			assertTrue(loaded.getRoles().isEmpty());
+		} finally {
+			restarted.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldValidateUnchangedExternalIdentityRoles() throws Exception {
+		String target = "PerElementExternalIdentityRoleValidationTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			handler.initialize(perElementParameters(basePath, true, true));
+			ExternalIdentity identity = new ExternalIdentity("https://issuer.example", "removed-role", false, null);
+			User registered = handler.createOrResolveExternalIdentity(externalUser("oidc-removed-role", identity));
+			User mapped = handler.applyExternalIdentityRoles(registered.getUserId(), Set.of("AppUser"));
+			handler.removeRole("AppUser");
+
+			assertThrows(IllegalArgumentException.class,
+					() -> handler.applyExternalIdentityRoles(mapped.getUserId(), Set.of("AppUser")));
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldValidateExternalIdentityUserUpdates() throws Exception {
+		String target = "PerElementExternalIdentityUserUpdateValidationTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			handler.initialize(perElementParameters(new File("target/" + target), true, true));
+			ExternalIdentity identity = new ExternalIdentity("https://issuer.example", "user-update-validation", false,
+					null);
+			User pending = handler.createOrResolveExternalIdentity(externalUser("user-update-validation", identity));
+			User mapped = handler.applyExternalIdentityRoles(pending.getUserId(), Set.of("AppUser"));
+
+			ZonedDateTime replacedAt = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+			handler.replaceUser(mapped.withHistory(mapped.getHistory().withLogin(replacedAt)));
+			assertEquals(replacedAt, handler.getUserById(mapped.getUserId()).getHistory().getLastLogin());
+
+			ZonedDateTime updatedAt = replacedAt.plusSeconds(1);
+			User current = handler.getUserById(mapped.getUserId());
+			assertTrue(handler.updateUserState(current.withHistory(current.getHistory().withLogin(updatedAt))));
+			assertEquals(updatedAt, handler.getUserById(mapped.getUserId()).getHistory().getLastLogin());
+
+			ExternalIdentity changedControls = current.getExternalIdentity().withBlocked(true);
+			User mismatchedControls = current.withExternalIdentity(changedControls);
+			assertEquals("External identity controls must use the dedicated update operation",
+					assertThrows(UnsupportedOperationException.class, () -> handler.replaceUser(mismatchedControls))
+							.getMessage());
+			assertEquals("External identity controls must use the dedicated update operation",
+					assertThrows(UnsupportedOperationException.class,
+							() -> handler.updateUserState(mismatchedControls)).getMessage());
+
+			User mismatchedRoles = current.withRoles(Set.of());
+			assertEquals("External identity roles must be updated through the dedicated operations",
+					assertThrows(IllegalArgumentException.class, () -> handler.replaceUser(mismatchedRoles)).getMessage());
+			assertEquals("External identity roles must be updated through the dedicated operations",
+					assertThrows(IllegalArgumentException.class, () -> handler.updateUserState(mismatchedRoles))
+							.getMessage());
+
+			User withLocalGroups = new User(current.getUserId(), current.getUsername(), current.getPasswordCrypt(),
+					current.getFirstname(), current.getLastname(), current.getUserState(), Set.of("GroupA"),
+					current.getRoles(), current.getLocale(), current.getProperties(), current.isPasswordChangeRequested(),
+					current.getHistory(), current.getExternalIdentity(), current.getAuthorizationVersion());
+			assertThrows(IllegalArgumentException.class, () -> handler.replaceUser(withLocalGroups));
+			assertThrows(IllegalArgumentException.class, () -> handler.updateUserState(withLocalGroups));
+
+			User staleVersionWithChangedControls = current.withAuthorizationVersion(current.getAuthorizationVersion() - 1)
+					.withExternalIdentity(changedControls);
+			assertFalse(handler.updateUserState(staleVersionWithChangedControls),
+					"Stale external identity versions must return before validating changed controls");
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldRejectPrePopulatedMappedRolesOnExternalIdentityRegistration() throws Exception {
+		String target = "PerElementExternalIdentityPreMappedRolesTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			handler.initialize(perElementParameters(basePath, true, true));
+			ExternalIdentity identity = new ExternalIdentity("https://issuer.example", "pre-mapped-roles", false, null)
+					.withMappedRoles(Set.of("AppUser"));
+			assertThrows(IllegalArgumentException.class,
+					() -> handler.createOrResolveExternalIdentity(externalUser("oidc-pre-mapped", identity)));
+			assertTrue(handler.getAllUsers()
+					.stream()
+					.noneMatch(user -> identity.hasSameBinding(user.getExternalIdentity())));
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldNotRestoreExternalIdentitySessionAfterDurableRevocation() throws Exception {
+		String target = "PerElementExternalIdentitySessionTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, String> params = perElementParameters(basePath, true, true);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		String userId;
+		File sessionFile = new File(basePath, "state/sessions/session-oidc-revoked.properties");
+		try {
+			handler.initialize(params);
+			User created = handler.createOrResolveExternalIdentity(externalUser("oidc-session-user",
+					new ExternalIdentity("https://issuer.example", "session-subject", false, null)));
+			User mapped = handler.applyExternalIdentityRoles(created.getUserId(), Set.of("AppUser"));
+			userId = mapped.getUserId();
+			Certificate certificate = new Certificate(Usage.ANY, "session-oidc-revoked", userId, mapped.getUsername(),
+					mapped.getFirstname(), mapped.getLastname(), UserState.REMOTE,
+					PasswordCrypt.of(new byte[0], new byte[0]), "test-token", "127.0.0.1", ZonedDateTime.now(), false,
+					Locale.ENGLISH, Set.of(), mapped.getRoles(), Map.of(), mapped.getAuthorizationVersion());
+			handler.addSession(certificate);
+			assertTrue(sessionFile.isFile(), "OIDC session must be persisted");
+
+			User blocked = handler.updateExternalIdentity(userId, mapped.getExternalIdentity().withBlocked(true));
+			assertTrue(blocked.getRoles().isEmpty());
+			handler.removeSession(certificate.getSessionId());
+			assertFalse(sessionFile.exists(), "Revoked session file must be removed immediately");
+		} finally {
+			handler.close();
+		}
+
+		PerElementXmlPersistenceHandler restarted = new PerElementXmlPersistenceHandler();
+		try {
+			restarted.initialize(params);
+			assertTrue(restarted.getAllSessions().isEmpty(), "Revoked session must not be restored after restart");
+			assertTrue(restarted.getUserById(userId).getRoles().isEmpty());
+		} finally {
+			restarted.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldSerializeLocalAndExternalUsernameClaimsCaseInsensitively() throws Exception {
+		String target = "PerElementIdentityRaceTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		handler.initialize(perElementParameters(basePath, false, true));
+
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
+			Future<Boolean> local = executor.submit(() -> {
+				start.await();
+				try {
+					handler.addUser(new User("local-race", "race-user", new PasswordCrypt("pwd".getBytes(),
+							"salt".getBytes(), "PBKDF2WithHmacSHA512", 10000, 256), "Local", "User",
+							UserState.ENABLED, Set.of(), Set.of("AppUser"), Locale.ENGLISH, Map.of(), false,
+							UserHistory.EMPTY));
+					return true;
+				} catch (IllegalStateException e) {
+					return false;
+				}
+			});
+			Future<Boolean> external = executor.submit(() -> {
+				start.await();
+				try {
+					handler.createOrResolveExternalIdentity(externalUser("RACE-USER",
+							new ExternalIdentity("https://issuer.example", "race-subject", false, null)));
+					return true;
+				} catch (IllegalStateException e) {
+					return false;
+				}
+			});
+			start.countDown();
+			assertNotEquals(local.get(10, TimeUnit.SECONDS), external.get(10, TimeUnit.SECONDS),
+					"Exactly one local or external identity creation may claim the normalized username");
+			assertEquals(1, handler.getAllUsers()
+					.stream()
+					.filter(user -> user.getUsername().equalsIgnoreCase("race-user"))
+					.count());
+		} finally {
+			executor.shutdownNow();
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	private static Map<String, String> perElementParameters(File basePath, boolean autoMigrate,
+			boolean externalIdentitiesEnabled) {
+		return Map.of(PARAM_BASE_PATH, basePath.getAbsolutePath(), PARAM_MODEL_DIR, "model", PARAM_STATE_DIR, "state",
+				PARAM_AUTO_MIGRATE_MONOLITHIC, String.valueOf(autoMigrate), PARAM_EXTERNAL_IDENTITIES_ENABLED,
+						String.valueOf(externalIdentitiesEnabled), PARAM_PERSIST_SESSIONS, "true");
+	}
+
+	private static User externalUser(String username, ExternalIdentity identity) {
+		return new User(null, username, null, "OIDC", "User", UserState.REMOTE, Set.of(), Set.of(), Locale.ENGLISH,
+				Map.of(), false, UserHistory.EMPTY, identity, 0);
+	}
+
+	@Test
 	public void shouldAuthenticateAndHydrateState() {
 		Certificate cert = privilegeHandler.authenticate("admin", "admin".toCharArray(), false);
 		assertNotNull(cert);
@@ -126,10 +782,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldIsolateRuntimeStateFromStaticModel() throws IOException {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		User admin = handler.getUser("admin");
 		assertNotNull(admin);
@@ -163,19 +816,15 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		assertEquals(ISO8601.toString(now), adminProps.getProperty(PROP_LAST_LOGIN));
 
 		// Verify reload hydrates history
-		PerElementXmlPersistenceHandler reloadHandler = new PerElementXmlPersistenceHandler();
-		reloadHandler.initialize(params);
-		User reloadedAdmin = reloadHandler.getUser("admin");
+		handler.reload();
+		User reloadedAdmin = handler.getUser("admin");
 		assertNotNull(reloadedAdmin);
 		assertEquals(now, reloadedAdmin.getHistory().getLastLogin());
 	}
 
 	@Test
 	public void shouldUpdateUserStateDirectly() throws IOException {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		User admin = handler.getUser("admin");
 		assertNotNull(admin);
@@ -210,19 +859,15 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		assertEquals(ISO8601.toString(now), adminProps.getProperty(PROP_LAST_LOGIN));
 
 		// Verify reload hydrates history
-		PerElementXmlPersistenceHandler reloadHandler = new PerElementXmlPersistenceHandler();
-		reloadHandler.initialize(params);
-		User reloadedAdmin = reloadHandler.getUser("admin");
+		handler.reload();
+		User reloadedAdmin = handler.getUser("admin");
 		assertNotNull(reloadedAdmin);
 		assertEquals(now, reloadedAdmin.getHistory().getLastLogin());
 	}
 
 	@Test
 	public void shouldIsolateTokenRuntimeStateFromStaticModel() throws IOException {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		String tokenId = UUID.randomUUID().toString();
 		ZonedDateTime now = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS);
@@ -266,10 +911,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldPerformModelCrudOperations() throws IOException {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		// 1. Role CRUD
 		Role newRole = new Role("CustomRole",
@@ -334,10 +976,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldHandleConcurrentLoginsWithoutContention() throws Exception {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		// Create 10 distinct users
 		List<User> createdUsers = new ArrayList<>();
@@ -397,10 +1036,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldHandleConcurrentTokenUsageUpdates() throws Exception {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		// Create 10 distinct tokens
 		List<PersonalAccessToken> createdTokens = new ArrayList<>();
@@ -458,10 +1094,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldHandleContentionOnSameUser() throws Exception {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		String userId = "contended_user";
 		User user = new User(userId, "contended_user",
@@ -504,10 +1137,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldValidateDuplicatesAndReferences() {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		// Duplicate username
 		User duplicateUsername = new User("unique_id_999", "admin", null, "A", "B", UserState.ENABLED, Set.of(),
@@ -530,10 +1160,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldHandleSpecialCharactersInIdentifiers() {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		String specialUserId = "domain\\user@example.com";
 		User user = new User(specialUserId, "special_user",
@@ -555,10 +1182,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldHandleNonExistentTokenUpdate() {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		boolean updated = handler.updateAccessTokenLastUsed("non-existent-token-id", ZonedDateTime.now());
 		assertFalse(updated);
@@ -566,10 +1190,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldRemoveOrphanTokensOnReload() {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		String orphanTokenId = UUID.randomUUID().toString();
 		ZonedDateTime now = ZonedDateTime.now().truncatedTo(ChronoUnit.MILLIS);
@@ -590,10 +1211,7 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldSupportConcurrentReadsWhileWriting() throws Exception {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		Map<String, String> params = Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false");
-		handler.initialize(params);
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		String writerUserId = "reader_writer_user";
 		User user = new User(writerUserId, "rw_user",
@@ -731,14 +1349,13 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		assertEquals(crypt, migratedStub.getAuthTokenCrypt());
 
 		// Clean up
+		handler.close();
 		removeConfigs(testTarget);
 	}
 
 	@Test
 	public void shouldHandleCorruptedSessionFileGracefully() throws Exception {
-		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
-		handler.initialize(Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
-				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false", PARAM_PERSIST_SESSIONS, "true"));
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler.getPersistenceHandler();
 
 		File corruptedFile = new File(BASE_PATH, "state/sessions/corrupted-session.properties");
 		Files.writeString(corruptedFile.toPath(), "invalid session properties without required fields\n");
@@ -755,19 +1372,21 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 
 	@Test
 	public void shouldNotPersistSessionsWhenPersistSessionsFalse() {
+		stopPrivilegeHandler();
 		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
 		handler.initialize(Map.of(PARAM_BASE_PATH, BASE_PATH, PARAM_MODEL_DIR, "model", PARAM_STATE_DIR,
 				"state", PARAM_AUTO_MIGRATE_MONOLITHIC, "false", PARAM_PERSIST_SESSIONS, "false"));
-
-		Certificate cert = new Certificate(Usage.ANY, "disabled-session-123", "admin", "admin", "First", "Last",
-				UserState.ENABLED, PasswordCrypt.of(new byte[0], new byte[0]), "token-123", "127.0.0.1", ZonedDateTime.now(), false, Locale.ENGLISH, Set.of(),
-				Set.of(), Map.of());
-
-		handler.addSession(cert);
-
-		File sessionFile = new File(BASE_PATH, "state/sessions/disabled-session-123.properties");
-		assertFalse(sessionFile.exists(), "Session file should NOT be created when persistSessions is false");
-		assertTrue(handler.getAllSessions().isEmpty(), "getAllSessions should return empty list when persistSessions is false");
+		try {
+			Certificate cert = new Certificate(Usage.ANY, "disabled-session-123", "admin", "admin", "First", "Last",
+					UserState.ENABLED, PasswordCrypt.of(new byte[0], new byte[0]), "token-123", "127.0.0.1",
+					ZonedDateTime.now(), false, Locale.ENGLISH, Set.of(), Set.of(), Map.of());
+			handler.addSession(cert);
+			File sessionFile = new File(BASE_PATH, "state/sessions/disabled-session-123.properties");
+			assertFalse(sessionFile.exists(), "Session file should NOT be created when persistSessions is false");
+			assertTrue(handler.getAllSessions().isEmpty(), "getAllSessions should return empty list when persistSessions is false");
+		} finally {
+			handler.close();
+		}
 	}
 
 	@Test
@@ -799,6 +1418,124 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		assertTrue(handler.getAllSessions().isEmpty());
 
 		// Clean up
+		handler.close();
 		removeConfigs(testTarget);
+	}
+
+	@Test
+	public void shouldRejectReloadWhenModelDirectoryIsUnavailableAndPreserveSnapshot() throws Exception {
+		PerElementXmlPersistenceHandler handler = (PerElementXmlPersistenceHandler) this.privilegeHandler
+				.getPersistenceHandler();
+		Role roleBefore = handler.getRole("AppUser");
+		User userBefore = handler.getUser("admin");
+		Path tokensDirectory = Path.of(BASE_PATH, "model", "tokens");
+		Path backupDirectory = tokensDirectory.resolveSibling("tokens-reload-test-backup");
+		Files.move(tokensDirectory, backupDirectory);
+		Files.createFile(tokensDirectory);
+		try {
+			assertThrows(RuntimeException.class, handler::reload);
+			assertSame(roleBefore, handler.getRole("AppUser"), "Failed reload must retain the prior role index");
+			assertSame(userBefore, handler.getUser("admin"), "Failed reload must retain the prior user index");
+		} finally {
+			Files.deleteIfExists(tokensDirectory);
+			Files.move(backupDirectory, tokensDirectory);
+		}
+	}
+
+	@Test
+	public void shouldNotRecreateMissingModelDirectoryForExistingStore() throws Exception {
+		String target = "PerElementMissingModelDirectoryTest";
+		removeConfigs(target);
+		File basePath = new File("target/" + target);
+		Map<String, String> parameters = perElementParameters(basePath, false, true);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			handler.initialize(parameters);
+			ExternalIdentity identity = new ExternalIdentity("https://issuer.example", "missing-model-directory", false,
+					null);
+			User created = handler.createOrResolveExternalIdentity(externalUser("missing-directory-user", identity));
+			handler.close();
+
+			Path usersDirectory = basePath.toPath().resolve("model/users");
+			Files.delete(usersDirectory.resolve(FileHelper.toSafeFilename(created.getUserId()) + ".xml"));
+			Files.delete(usersDirectory);
+
+			PerElementXmlPersistenceHandler restarted = new PerElementXmlPersistenceHandler();
+			assertThrows(PrivilegeException.class, () -> restarted.initialize(parameters));
+			assertFalse(Files.exists(usersDirectory), "Startup must not recreate a missing directory for an existing store");
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldSerializeReloadWithExternalIdentityMutationsAndReaders() throws Exception {
+		String target = "PerElementReloadSerializationTest";
+		removeConfigs(target);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		handler.initialize(perElementParameters(new File("target/" + target), false, true));
+		ExecutorService executor = Executors.newSingleThreadExecutor();
+		try {
+			ExternalIdentity identity = new ExternalIdentity("https://issuer.example", "reload-subject", false, null);
+			CountDownLatch reloadStarting = new CountDownLatch(1);
+			AtomicReference<Thread> reloadThread = new AtomicReference<>();
+			Future<Boolean> reload;
+			User registered;
+			synchronized (handler) {
+				reload = executor.submit(() -> {
+					reloadThread.set(Thread.currentThread());
+					reloadStarting.countDown();
+					return handler.reload();
+				});
+				assertTrue(reloadStarting.await(5, TimeUnit.SECONDS));
+				assertThreadBlocked(reloadThread, reload);
+				registered = handler.createOrResolveExternalIdentity(externalUser("reload-user", identity));
+				handler.updateExternalIdentity(registered.getUserId(), identity.withBlocked(true));
+			}
+			assertTrue(reload.get(5, TimeUnit.SECONDS));
+			User reloaded = handler.getUserById(registered.getUserId());
+			assertNotNull(reloaded, "Reload must not lose a concurrently registered identity");
+			assertTrue(reloaded.getExternalIdentity().blocked(), "Reload must preserve concurrent authorization changes");
+			handler.updateExternalIdentity(registered.getUserId(), identity.withBlocked(false));
+			assertEquals(registered.getUserId(), handler.createOrResolveExternalIdentity(
+					externalUser("renamed-provider-display", identity)).getUserId(),
+					"Reload must not allow the same issuer/subject binding to be registered twice");
+
+			AtomicReference<Thread> readerThread = new AtomicReference<>();
+			CountDownLatch readerStarting = new CountDownLatch(1);
+			Future<User> reader;
+			synchronized (handler) {
+				reader = executor.submit(() -> {
+					readerThread.set(Thread.currentThread());
+					readerStarting.countDown();
+					return handler.getUserById(registered.getUserId());
+				});
+				assertTrue(readerStarting.await(5, TimeUnit.SECONDS));
+				assertThreadBlocked(readerThread, reader);
+			}
+			assertEquals(registered.getUserId(), reader.get(5, TimeUnit.SECONDS).getUserId());
+		} finally {
+			executor.shutdownNow();
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	private static void assertThreadBlocked(AtomicReference<Thread> threadReference, Future<?> operation)
+			throws InterruptedException {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+		Thread thread;
+		do {
+			thread = threadReference.get();
+			if (thread != null && thread.getState() == Thread.State.BLOCKED)
+				return;
+			if (operation.isDone())
+				break;
+			Thread.sleep(5);
+		} while (System.nanoTime() < deadline);
+		assertFalse(operation.isDone(), "Operation must wait until the handler monitor is released");
+		assertNotNull(thread, "Worker thread should have started");
+		assertEquals(Thread.State.BLOCKED, thread.getState(), "Operation must wait for the handler monitor");
 	}
 }
