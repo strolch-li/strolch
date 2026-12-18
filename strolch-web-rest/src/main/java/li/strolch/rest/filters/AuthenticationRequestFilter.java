@@ -20,7 +20,10 @@ import jakarta.annotation.Priority;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
-import jakarta.ws.rs.core.*;
+import jakarta.ws.rs.core.Cookie;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.Provider;
 import li.strolch.agent.api.RealmHandler;
 import li.strolch.agent.api.StrolchAgent;
@@ -35,6 +38,7 @@ import li.strolch.privilege.model.CertificateThreadLocal;
 import li.strolch.privilege.model.Usage;
 import li.strolch.rest.RestfulStrolchComponent;
 import li.strolch.rest.StrolchRestfulConstants;
+import li.strolch.rest.helper.ServletRequestHelper;
 import li.strolch.runtime.sessions.StrolchSessionHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,6 +72,8 @@ import static org.glassfish.jersey.http.HttpHeaders.*;
 public class AuthenticationRequestFilter implements ContainerRequestFilter {
 
 	private static final Logger logger = LoggerFactory.getLogger(AuthenticationRequestFilter.class);
+	public static final String PREFIX_BEARER = "Bearer ";
+	public static final String PREFIX_BASIC = "Basic ";
 
 	private Set<String> unsecuredPaths;
 
@@ -89,6 +95,8 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 		Set<String> paths = new HashSet<>();
 		paths.add("strolch/authentication");
 		paths.add("strolch/authentication/sso");
+		paths.add("strolch/oidc/login");
+		paths.add("strolch/oidc/callback");
 		paths.add("strolch/version");
 		paths.add("strolch/languages");
 		return paths;
@@ -137,21 +145,23 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 			});
 
 		} catch (StrolchNotAuthenticatedException | InvalidCredentialsException e) {
-			logger.error(e.getMessage());
+			logger.error("Authentication error from {}: {}: {}", remoteIp, e.getClass().getSimpleName(),
+					e.getMessage());
 			requestContext.abortWith(Response
 					.status(Response.Status.UNAUTHORIZED)
 					.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
 					.entity("User is not authenticated!")
 					.build());
 		} catch (StrolchAccessDeniedException | AccessDeniedException e) {
-			logger.error(e.getMessage());
+			logger.error("Access denied error from {}: {}: {}", remoteIp, e.getClass().getSimpleName(), e.getMessage());
 			requestContext.abortWith(Response
 					.status(Response.Status.UNAUTHORIZED)
 					.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
 					.entity("User is not authorized!")
 					.build());
 		} catch (Exception e) {
-			logger.error(e.getMessage(), e);
+			logger.error("Session validation error from {}: {}: {}", remoteIp, e.getClass().getSimpleName(),
+					e.getMessage());
 			requestContext.abortWith(Response
 					.status(Response.Status.INTERNAL_SERVER_ERROR)
 					.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
@@ -191,24 +201,17 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 				return;
 			if (key.toLowerCase().startsWith("sec-"))
 				return;
-			if (key.equalsIgnoreCase(AUTHORIZATION))
+			if (ServletRequestHelper.isSensitiveHeader(key))
 				headers.addProperty(key, "***");
 			else
 				headers.addProperty(key, join(", ", value));
 		});
-		MultivaluedMap<String, String> queryParams = requestContext.getUriInfo().getQueryParameters();
-		JsonObject params = new JsonObject();
-		queryParams.forEach((key, value) -> params.addProperty(key, join(", ", value)));
-
 		JsonObject additionalData = new JsonObject();
 		additionalData.addProperty(METHOD, method);
 		additionalData.addProperty(URL, url);
 		additionalData.addProperty(REMOTE_IP, remoteIp);
 		if (!headers.isEmpty())
 			additionalData.add(HEADERS, headers);
-		if (!params.isEmpty())
-			additionalData.add(PARAMS, params);
-
 		agent
 				.getComponentO(AuditHandler.class)
 				.ifPresent(handler -> handler.writeAuditForApiCallAsync(cert, url, method, additionalData));
@@ -219,12 +222,12 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 
 		String sessionId = trimOrEmpty(requestContext.getHeaderString(AUTHORIZATION));
 		if (isNotEmpty(sessionId)) {
-			if (sessionId.startsWith("Basic ")) {
+			if (sessionId.startsWith(PREFIX_BASIC)) {
 				if (getRestful().isBasicAuthEnabled())
 					return authenticateBasic(requestContext, sessionId, remoteIp);
 				return Optional.empty();
 			}
-			if (sessionId.startsWith("Bearer "))
+			if (sessionId.startsWith(PREFIX_BEARER))
 				return authenticateBearer(requestContext, sessionId, remoteIp);
 			if (sessionId.contains(":") && isUuid(sessionId.split(":", 2)[0]))
 				return validateCertificate(requestContext, sessionId, remoteIp);
@@ -233,7 +236,7 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 			if (sessionHandler.isSessionKnown(sessionId)) {
 				return validateCertificate(requestContext, sessionId, remoteIp);
 			} else {
-				logger.error("Session {} by authorization header does not exist anymore, ignoring!", sessionId);
+				logger.error("Unknown session by authorization header from {}. ignoring!", remoteIp);
 				return Optional.empty();
 			}
 		}
@@ -245,7 +248,7 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 		if (sessionHandler.isSessionKnown(sessionId))
 			return validateCertificate(requestContext, sessionId, remoteIp);
 
-		logger.debug("Session {} by cookie does not exist anymore, ignoring!", sessionId);
+		logger.debug("Unknown session by cookie from {}. ignoring!", remoteIp);
 		return Optional.empty();
 	}
 
@@ -268,9 +271,9 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 		String authorization = trimOrEmpty(requestContext.getHeaderString(AUTHORIZATION));
 		if (authorization.isEmpty())
 			return validateCookie(requestContext, remoteIp);
-		if (authorization.startsWith("Basic "))
+		if (authorization.startsWith(PREFIX_BASIC))
 			return authenticateBasic(requestContext, authorization, remoteIp);
-		if (authorization.startsWith("Bearer "))
+		if (authorization.startsWith(PREFIX_BEARER))
 			return authenticateBearer(requestContext, authorization, remoteIp);
 		return validateCertificate(requestContext, authorization, remoteIp);
 	}
@@ -290,8 +293,8 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 	protected Optional<Certificate> validateCookie(ContainerRequestContext requestContext, String remoteIp) {
 		String sessionId = getSessionIdFromCookie(requestContext);
 		if (isEmpty(sessionId)) {
-			logger.error("No Authorization header or cookie on request to URL {}",
-					requestContext.getUriInfo().getPath());
+			logger.error("No Authorization header or cookie on request to URL {} from {}",
+					requestContext.getUriInfo().getPath(), remoteIp);
 			requestContext.abortWith(Response
 					.status(Response.Status.UNAUTHORIZED)
 					.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
@@ -307,7 +310,8 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 			String remoteIp) {
 
 		if (!getRestful().isBasicAuthEnabled()) {
-			logger.error("Basic Auth is not available for URL {}", requestContext.getUriInfo().getPath());
+			logger.error("Basic Auth is not available for URL {} from {}", requestContext.getUriInfo().getPath(),
+					remoteIp);
 			requestContext.abortWith(Response
 					.status(Response.Status.FORBIDDEN)
 					.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
@@ -316,11 +320,11 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 			return Optional.empty();
 		}
 
-		String basicAuth = authorization.substring("Basic ".length());
+		String basicAuth = authorization.substring(PREFIX_BASIC.length());
 		basicAuth = new String(Base64.getDecoder().decode(basicAuth.getBytes()), StandardCharsets.UTF_8);
 		int index = basicAuth.indexOf(":");
 		if (index == -1) {
-			logger.error("Invalid Basic Authorization, as no ':' found");
+			logger.error("Invalid Basic Authorization, as no ':' found from {}", remoteIp);
 			requestContext.abortWith(Response
 					.status(Response.Status.BAD_REQUEST)
 					.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
@@ -336,10 +340,11 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 		String pat = extractPersonalAccessToken(username, password);
 		Certificate certificate;
 		if (pat != null) {
-			logger.debug("Performing basic auth with personal access token for user/token {}...", username);
+			logger.debug("Performing basic auth with personal access token for user/token {} from {}", username,
+					remoteIp);
 			certificate = sessionHandler.authenticatePersonalAccessToken(pat, remoteIp);
 		} else {
-			logger.debug("Performing basic auth for user {}...", username);
+			logger.debug("Performing basic auth for user {} from {}", username, remoteIp);
 			certificate = sessionHandler.authenticate(username, password.toCharArray(), remoteIp, Usage.SINGLE, false);
 		}
 
@@ -368,9 +373,10 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 
 	protected Optional<Certificate> authenticateBearer(ContainerRequestContext requestContext, String authorization,
 			String remoteIp) {
-		String token = authorization.substring("Bearer ".length()).trim();
+		String token = authorization.substring(PREFIX_BEARER.length()).trim();
 		if (token.isEmpty()) {
-			logger.error("Bearer token is empty on request to URL {}", requestContext.getUriInfo().getPath());
+			logger.error("Bearer token is empty on request to URL {} from {}", requestContext.getUriInfo().getPath(),
+					remoteIp);
 			requestContext.abortWith(Response
 					.status(Response.Status.UNAUTHORIZED)
 					.header(CONTENT_TYPE, MediaType.TEXT_PLAIN)
@@ -404,11 +410,11 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 		} catch (Exception e) {
 			String cause = getRootCause(e).getMessage();
 			if (isPersonalAccessToken) {
-				logger.error("Failed authenticating with PAT: {}", cause);
+				logger.error("Failed authenticating with PAT: {} from {}", cause, remoteIp);
 			} else if (sessionId.contains(":")) {
-				logger.error("Ignoring invalid session with colon: {}", cause);
+				logger.error("Ignoring invalid session with colon: {} from {}", cause, remoteIp);
 			} else {
-				logger.error("Ignoring unknown session: {}", cause);
+				logger.error("Ignoring unknown session: {} from {}", cause, remoteIp);
 			}
 			requestContext.abortWith(Response
 					.status(Response.Status.UNAUTHORIZED)

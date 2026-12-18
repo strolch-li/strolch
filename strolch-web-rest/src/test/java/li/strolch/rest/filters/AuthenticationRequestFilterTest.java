@@ -51,6 +51,18 @@ public class AuthenticationRequestFilterTest {
 	private static final String REMOTE_IP = "127.0.0.1";
 
 	@Test
+	public void onlyStrolchPrefixedOidcBrowserRoutesAreUnauthenticated() {
+		TestFilter filter = new TestFilter(new TestSessionHandler());
+		Set<String> paths = filter.unsecuredPaths();
+
+		assertTrue(paths.contains("strolch/oidc/login"));
+		assertTrue(paths.contains("strolch/oidc/callback"));
+		assertFalse(paths.contains("oidc/login"));
+		assertFalse(paths.contains("oidc/callback"));
+		assertFalse(paths.contains("oidc/config"));
+	}
+
+	@Test
 	public void shouldAuthenticatePersonalAccessTokenWithoutValidatingSession() {
 		TestSessionHandler sessionHandler = new TestSessionHandler();
 		TestFilter filter = new TestFilter(sessionHandler);
@@ -216,6 +228,10 @@ public class AuthenticationRequestFilterTest {
 
 		private Optional<Certificate> setCertificateIfAvailable(ContainerRequest request) {
 			return setCertificateIfAvailable(request, REMOTE_IP);
+		}
+
+		private Set<String> unsecuredPaths() {
+			return getUnsecuredPaths();
 		}
 	}
 
