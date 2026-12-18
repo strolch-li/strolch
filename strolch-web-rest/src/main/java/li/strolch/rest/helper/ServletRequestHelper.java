@@ -54,7 +54,7 @@ public class ServletRequestHelper {
 					.append(request.getRequestURI())
 					.append("\n");
 
-			sb.append(pad("QUERY:")).append('?').append(string(request.getQueryString())).append("\n");
+			sb.append(pad("QUERY:")).append(queryForLog(request.getQueryString())).append("\n");
 
 			String from = request.getRemoteAddr();
 			sb.append(pad("REMOTE:")).append(from);
@@ -69,7 +69,7 @@ public class ServletRequestHelper {
 				sb.append("HEADERS: \n");
 				while (headerNames.hasMoreElements()) {
 					String headerName = headerNames.nextElement();
-					String headerValue = request.getHeader(headerName);
+					String headerValue = isSensitiveHeader(headerName) ? "***" : request.getHeader(headerName);
 					sb.append("  ").append(padShort(headerName)).append(" = ").append(headerValue).append("\n");
 				}
 			}
@@ -83,8 +83,7 @@ public class ServletRequestHelper {
 					sb
 							.append("  ")
 							.append(padShort(cookie.getName()))
-							.append(" = ")
-							.append(cookie.getValue())
+							.append(" = ").append(cookieValueForLog(cookie))
 							.append("\n");
 				}
 			}
@@ -92,7 +91,8 @@ public class ServletRequestHelper {
 			sb.append(pad("AuthType:")).append(string(request.getAuthType())).append("\n");
 			sb.append(pad("User-Principal:")).append(string(request.getUserPrincipal())).append("\n");
 			sb.append(pad("Remote User:")).append(string(request.getRemoteUser())).append("\n");
-			sb.append(pad("Requested SessionID:")).append(string(request.getRequestedSessionId())).append("\n");
+			sb.append(pad("Requested SessionID:")).append(sessionIdForLog(request.getRequestedSessionId()))
+					.append("\n");
 			sb.append(pad("Protocol:")).append(string(request.getProtocol())).append("\n");
 			sb.append(pad("RequestId:")).append(string(request.getRequestId())).append("\n");
 			sb.append(pad("DispatcherType:")).append(string(request.getDispatcherType())).append("\n");
@@ -112,6 +112,28 @@ public class ServletRequestHelper {
 
 	private static String padShort(String string) {
 		return normalizeLength(string, PADDING_SHORT, false, ' ');
+	}
+
+	public static boolean isSensitiveHeader(String name) {
+		String lower = name.toLowerCase(java.util.Locale.ROOT);
+		return lower.equals("authorization") || lower.equals("proxy-authorization") || lower.equals("cookie")
+				|| lower.equals("set-cookie") || lower.equals("referer") || lower.contains("api-key")
+				|| lower.contains("token") || lower.contains("secret") || lower.contains("password")
+				|| lower.contains("state") || lower.contains("nonce") || lower.contains("verifier")
+				|| lower.contains("code") || lower.contains("auth")
+				|| lower.contains("credential");
+	}
+
+	static String queryForLog(String query) {
+		return isEmpty(query) ? "(none)" : "(redacted)";
+	}
+
+	static String cookieValueForLog(Cookie cookie) {
+		return "***";
+	}
+
+	static String sessionIdForLog(String sessionId) {
+		return isEmpty(sessionId) ? "(none)" : "***";
 	}
 
 	private static String string(String string) {

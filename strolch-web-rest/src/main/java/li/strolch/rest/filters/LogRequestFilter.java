@@ -48,11 +48,11 @@ public class LogRequestFilter implements ContainerRequestFilter, ContainerRespon
 		String remoteIp = RestfulHelper.getRemoteIp(this.request);
 		if (RestfulStrolchComponent.getInstance().isRestLogging())
 			logger.info("Remote IP: {}: {} {}", remoteIp, requestContext.getMethod(),
-					requestContext.getUriInfo().getRequestUri());
+					requestContext.getUriInfo().getPath());
 
 		this.request.setAttribute(STROLCH_REMOTE_IP, remoteIp);
 		this.request.setAttribute(STROLCH_REQUEST_URL,
-				requestContext.getMethod() + " " + requestContext.getUriInfo().getRequestUri());
+				requestContext.getMethod() + " " + requestContext.getUriInfo().getPath());
 
 		logRequest(this.request);
 	}
