@@ -72,6 +72,16 @@
             </dependency>
             <dependency>
                 <groupId>li.strolch</groupId>
+                <artifactId>strolch-oidc</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>li.strolch</groupId>
+                <artifactId>strolch-oidc-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>li.strolch</groupId>
                 <artifactId>strolch-web-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>

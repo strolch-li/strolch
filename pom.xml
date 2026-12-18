@@ -107,6 +107,7 @@
         <csv.version>1.14.1</csv.version>
         <cron.version>1.6.2</cron.version>
         <bouncycastle.version>1.87</bouncycastle.version>
+        <nimbus-oidc.version>11.39.1</nimbus-oidc.version>
         <gppainless.version>2.0.4</gppainless.version>
         <eclipse-storage.version>4.2.0</eclipse-storage.version>
 
@@ -162,6 +163,8 @@
 
     <modules>
         <module>strolch-privilege</module>
+        <module>strolch-oidc</module>
+        <module>strolch-oidc-web</module>
         <module>strolch-utils</module>
         <module>strolch-xmlpers</module>
         <module>strolch-model</module>
@@ -243,6 +246,16 @@
             </dependency>
             <dependency>
                 <groupId>li.strolch</groupId>
+                <artifactId>strolch-oidc</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>li.strolch</groupId>
+                <artifactId>strolch-oidc-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>li.strolch</groupId>
                 <artifactId>strolch-soql</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -290,6 +303,11 @@
                 <groupId>com.google.code.gson</groupId>
                 <artifactId>gson</artifactId>
                 <version>${gson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.nimbusds</groupId>
+                <artifactId>oauth2-oidc-sdk</artifactId>
+                <version>${nimbus-oidc.version}</version>
             </dependency>
 
             <!-- Mail -->
