@@ -83,7 +83,21 @@ public class DefaultStrolchPrivilegeHandler extends StrolchComponent implements 
 		RuntimeConfiguration runtimeConfiguration = configuration.getRuntimeConfiguration();
 		File privilegeConfigFile = configuration.getConfigFile(PROP_PRIVILEGE_CONFIG_FILE, PRIVILEGE_CONFIG_XML,
 				runtimeConfiguration);
+
+		// release the persistence store of the previous handler, so that the new handler can acquire it
+		if (this.privilegeHandler != null)
+			this.privilegeHandler.stop();
 		this.privilegeHandler = initializeFromXml(configuration, privilegeConfigFile);
+	}
+
+	@Override
+	public void destroy() throws Exception {
+		try {
+			if (this.privilegeHandler != null)
+				this.privilegeHandler.stop();
+		} finally {
+			super.destroy();
+		}
 	}
 
 	/**
@@ -176,6 +190,15 @@ public class DefaultStrolchPrivilegeHandler extends StrolchComponent implements 
 	public Certificate authenticateSingleSignOn(Object data, String source) {
 		assertContainerStarted();
 		Certificate certificate = this.privilegeHandler.authenticateSingleSignOn(data, source, false);
+		writeAudit(certificate, LOGIN, AccessType.CREATE, certificate.getUsername());
+		return certificate;
+	}
+
+	@Override
+	public Certificate authenticateExternalIdentity(String userId, java.util.Set<String> mappedRoles, String source) {
+		assertContainerStarted();
+		Certificate certificate = this.privilegeHandler.authenticateExternalIdentity(userId, mappedRoles, source,
+				false);
 		writeAudit(certificate, LOGIN, AccessType.CREATE, certificate.getUsername());
 		return certificate;
 	}

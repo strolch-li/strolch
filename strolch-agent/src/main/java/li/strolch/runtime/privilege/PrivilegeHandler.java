@@ -98,6 +98,23 @@ public interface PrivilegeHandler {
 	Certificate authenticateSingleSignOn(Object data, String source) throws PrivilegeException;
 
 	/**
+	 * Issues a session for a registered, verified external identity using the identity's block state, its manual role
+	 * override or otherwise the given application-mapped roles
+	 *
+	 * @param userId      the immutable Strolch user ID of the external identity
+	 * @param mappedRoles the roles derived by the application from verified provider attributes
+	 * @param source      the source of the request
+	 *
+	 * @return the {@link Certificate} for the user
+	 *
+	 * @throws PrivilegeException if the identity is pending, blocked or unknown
+	 */
+	default Certificate authenticateExternalIdentity(String userId, java.util.Set<String> mappedRoles, String source)
+			throws PrivilegeException {
+		throw new UnsupportedOperationException("External identity authentication is not supported");
+	}
+
+	/**
 	 * Performs a refresh of the given certificate's session by returning a new certificate
 	 *
 	 * @param certificate the certificate to refresh
