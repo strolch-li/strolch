@@ -23,6 +23,7 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.utils.helper.FileHelper;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +53,15 @@ public class AbstractPrivilegeTest {
 	public static void afterClass() {
 		if (executorService != null)
 			executorService.shutdownNow();
+	}
+
+	@AfterEach
+	public void stopPrivilegeHandler() {
+		if (this.privilegeHandler != null) {
+			this.privilegeHandler.stop();
+			this.privilegeHandler = null;
+		}
+		this.ctx = null;
 	}
 
 	protected void login(String username, char[] password) {
@@ -136,6 +146,10 @@ public class AbstractPrivilegeTest {
 
 	protected void initialize(String dst, String configFilename) {
 		try {
+			if (this.privilegeHandler != null) {
+				this.privilegeHandler.stop();
+				this.privilegeHandler = null;
+			}
 			File privilegeConfigFile = getPrivilegeConfigFile(dst, configFilename);
 			this.privilegeHandler = new PrivilegeInitializer(true, executorService).initializeFromXml(
 					privilegeConfigFile);
