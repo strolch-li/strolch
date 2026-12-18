@@ -404,11 +404,11 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 		} catch (Exception e) {
 			String cause = getRootCause(e).getMessage();
 			if (isPersonalAccessToken) {
-				logger.error("Failed authenticating with PAT: {}", cause);
+				logger.error("Failed authenticating with PAT from {}: {}", remoteIp, cause);
 			} else if (sessionId.contains(":")) {
-				logger.error("Ignoring invalid session with colon: {}", cause);
+				logger.error("Ignoring invalid session with colon from {}: {}", remoteIp, cause);
 			} else {
-				logger.error("Ignoring unknown session: {}", cause);
+				logger.error("Ignoring unknown session from {}: {}", remoteIp, cause);
 			}
 			requestContext.abortWith(Response
 					.status(Response.Status.UNAUTHORIZED)
