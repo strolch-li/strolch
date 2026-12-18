@@ -102,6 +102,22 @@ public interface StrolchSessionHandler {
 	Certificate authenticateSingleSignOn(Object data, String source);
 
 	/**
+	 * Authenticates a registered, verified external identity and registers its session. The effective roles are the
+	 * identity's manual role override if present, otherwise the given application-mapped roles; blocked or pending
+	 * identities receive no session.
+	 *
+	 * @param userId      the immutable Strolch user ID of the external identity
+	 * @param mappedRoles the roles derived by the application from verified provider attributes
+	 * @param source      the source of the request
+	 *
+	 * @return the {@link Certificate} for the user
+	 */
+	default Certificate authenticateExternalIdentity(String userId, java.util.Set<String> mappedRoles,
+			String source) {
+		throw new UnsupportedOperationException("External identity authentication is not supported");
+	}
+
+	/**
 	 * Performs a refresh of the given certificate's session by returning a new certificate
 	 *
 	 * @param certificate the certificate to refresh

@@ -199,6 +199,18 @@ public class DefaultStrolchSessionHandler extends StrolchComponent implements St
 	}
 
 	@Override
+	public Certificate authenticateExternalIdentity(String userId, java.util.Set<String> mappedRoles,
+			String source) {
+		Certificate certificate = this.privilegeHandler.authenticateExternalIdentity(userId, mappedRoles, source);
+
+		this.certificateMap.put(certificate.getSessionId(), certificate);
+		logger.info("{} sessions currently active.", this.certificateMap.size());
+		recordLogon();
+
+		return certificate;
+	}
+
+	@Override
 	public Certificate refreshSession(Certificate certificate, String source) {
 		Certificate refreshedSession = this.privilegeHandler.refreshSession(certificate, source);
 
