@@ -120,17 +120,31 @@ public interface PersistenceHandler {
 	}
 
 	/**
-	 * Atomically computes and persists the effective roles of an external identity: a blocked identity has no roles, a
-	 * manual role override replaces the mapped roles exactly, otherwise the given mapped roles apply. The authorization
-	 * version is incremented when the effective roles change.
-	 *
-	 * @param userId      the immutable Strolch user ID
-	 * @param mappedRoles the roles derived by the application from verified provider attributes
-	 *
-	 * @return the persisted user with its effective roles
+	 * Applies roles derived by the application from verified provider attributes to a registered external identity.
 	 */
 	default User applyExternalIdentityRoles(String userId, Set<String> mappedRoles) {
 		throw new UnsupportedOperationException("External identity persistence is not supported by this backend");
+	}
+
+	/**
+	 * Atomically computes and persists the effective groups and roles of an external identity. A blocked identity has no
+	 * access; a manual role override replaces both mapped groups and mapped roles, otherwise the supplied mappings apply.
+	 * The authorization version is incremented when effective access changes.
+	 *
+	 * @param userId       the immutable Strolch user ID
+	 * @param mappedGroups the Strolch groups derived by the application from verified provider attributes
+	 * @param mappedRoles  the roles derived by the application from verified provider attributes
+	 *
+	 * @return the persisted user with its effective groups and roles
+	 */
+	default User applyExternalIdentityAccess(String userId, Set<String> mappedGroups, Set<String> mappedRoles) {
+		if (mappedGroups == null || mappedRoles == null)
+			throw new IllegalArgumentException("Mapped groups and roles must not be null");
+		User existing = getUserById(userId);
+		if (existing == null || existing.getExternalIdentity() == null
+				|| !existing.getExternalIdentity().mappedGroups().equals(mappedGroups))
+			throw new UnsupportedOperationException("External identity group mapping is not supported by this backend");
+		return applyExternalIdentityRoles(userId, mappedRoles);
 	}
 
 	/**

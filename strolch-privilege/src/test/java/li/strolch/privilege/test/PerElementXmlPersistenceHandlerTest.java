@@ -620,9 +620,9 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 							() -> handler.updateUserState(mismatchedControls)).getMessage());
 
 			User mismatchedRoles = current.withRoles(Set.of());
-			assertEquals("External identity roles must be updated through the dedicated operations",
+			assertEquals("External identity access must use the dedicated mapping operations",
 					assertThrows(IllegalArgumentException.class, () -> handler.replaceUser(mismatchedRoles)).getMessage());
-			assertEquals("External identity roles must be updated through the dedicated operations",
+			assertEquals("External identity access must use the dedicated mapping operations",
 					assertThrows(IllegalArgumentException.class, () -> handler.updateUserState(mismatchedRoles))
 							.getMessage());
 

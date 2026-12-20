@@ -240,6 +240,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		if (!Objects.equals(existingUser.getExternalIdentity(), user.getExternalIdentity()))
 			throw new IllegalArgumentException(
 					"External identity bindings and controls must use the dedicated update API");
+		ExternalIdentityPersistenceSupport.validateEffectiveAccess(user);
 		if (existingUser.getExternalIdentity() != null && hasAuthorizationChanges(existingUser, user))
 			user = user.withAuthorizationVersion(existingUser.getAuthorizationVersion() + 1);
 		this.usersByUsername.put(username, user);
@@ -259,6 +260,7 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		if (!Objects.equals(existingUser.getExternalIdentity(), user.getExternalIdentity()))
 			throw new IllegalArgumentException(
 					"External identity bindings and controls must use the dedicated update API");
+		ExternalIdentityPersistenceSupport.validateEffectiveAccess(user);
 		if (existingUser.getExternalIdentity() != null && hasAuthorizationChanges(existingUser, user))
 			user = user.withAuthorizationVersion(existingUser.getAuthorizationVersion() + 1);
 		this.usersByUsername.put(username, user);
@@ -321,16 +323,18 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 			throw new IllegalArgumentException("External identity binding does not match the stored user");
 		if (existing.getUserState() != UserState.REMOTE)
 			throw new IllegalStateException("External identity user is not in REMOTE state");
-		externalIdentity = externalIdentity.withMappedRoles(existing.getExternalIdentity().mappedRoles());
+		externalIdentity = externalIdentity
+				.withMappedGroups(existing.getExternalIdentity().mappedGroups())
+				.withMappedRoles(existing.getExternalIdentity().mappedRoles());
 
 		if (existing.getExternalIdentity().equals(externalIdentity)) {
-			ExternalIdentityPersistenceSupport.withEffectiveRoles(existing, externalIdentity, this.roles,
-					this.roles::containsKey, false);
+			ExternalIdentityPersistenceSupport.withEffectiveAccess(existing, externalIdentity, this.groups,
+					this.groups::get, this.roles, this.roles::containsKey, false);
 			return existing;
 		}
 
-		User updated = ExternalIdentityPersistenceSupport.withEffectiveRoles(existing, externalIdentity, this.roles,
-				this.roles::containsKey, true);
+		User updated = ExternalIdentityPersistenceSupport.withEffectiveAccess(existing, externalIdentity, this.groups,
+				this.groups::get, this.roles, this.roles::containsKey, true);
 		this.usersByUsername.put(evaluateUsername(existing.getUsername()), updated);
 		this.usersById.put(userId, updated);
 		this.usersDirty = true;
@@ -355,13 +359,29 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 		User existing = this.usersById.get(userId);
 		if (existing == null || existing.getExternalIdentity() == null)
 			throw new IllegalArgumentException("The user is not a linked external identity");
+		return applyExternalIdentityAccess(userId, existing.getExternalIdentity().mappedGroups(), mappedRoles);
+	}
+
+	@Override
+	public synchronized User applyExternalIdentityAccess(String userId, Set<String> mappedGroups,
+			Set<String> mappedRoles) {
+		assertStoreOpen();
+		assertExternalIdentitiesEnabled();
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		DBC.PRE.assertNotNull("mappedGroups must not be null", mappedGroups);
+		DBC.PRE.assertNotNull("mappedRoles must not be null", mappedRoles);
+
+		User existing = this.usersById.get(userId);
+		if (existing == null || existing.getExternalIdentity() == null)
+			throw new IllegalArgumentException("The user is not a linked external identity");
 		if (existing.getUserState() != UserState.REMOTE)
 			throw new IllegalStateException("External identity user is not in REMOTE state");
 
-		ExternalIdentity identity = existing.getExternalIdentity().withMappedRoles(mappedRoles);
-		User updated = ExternalIdentityPersistenceSupport.withEffectiveRoles(existing, identity, this.roles,
-				this.roles::containsKey, false);
-		if (existing.getRoles().equals(updated.getRoles()) && existing.getExternalIdentity().equals(identity))
+		ExternalIdentity identity = existing.getExternalIdentity().withMappedGroups(mappedGroups).withMappedRoles(mappedRoles);
+		User updated = ExternalIdentityPersistenceSupport.withEffectiveAccess(existing, identity, this.groups,
+				this.groups::get, this.roles, this.roles::containsKey, false);
+		if (existing.getGroups().equals(updated.getGroups()) && existing.getRoles().equals(updated.getRoles())
+				&& existing.getExternalIdentity().equals(identity))
 			return existing;
 
 		this.usersByUsername.put(evaluateUsername(existing.getUsername()), updated);
@@ -792,6 +812,19 @@ public class XmlPersistenceHandler implements PersistenceHandler {
 
 		// validate referenced elements exist
 		for (User user : this.usersByUsername.values()) {
+			ExternalIdentity externalIdentity = user.getExternalIdentity();
+			if (externalIdentity != null) {
+				if (!this.externalIdentitiesEnabled)
+					throw new PrivilegeException(
+							"The store contains external identities but external identity mode is off");
+				User expectedAccess = ExternalIdentityPersistenceSupport.withEffectiveAccess(user, externalIdentity,
+						this.groups, this.groups::get, this.roles, this.roles::containsKey, false);
+				if (user.getUserState() != UserState.REMOTE || user.getPasswordCrypt() != null
+						|| !expectedAccess.getGroups().equals(user.getGroups())
+						|| !expectedAccess.getRoles().equals(user.getRoles()))
+					throw new PrivilegeException("External identity user has inconsistent local access data: "
+							+ user.getUserId());
+			}
 			for (String roleName : user.getRoles()) {
 				// validate that role exists
 				if (getRole(roleName) == null)

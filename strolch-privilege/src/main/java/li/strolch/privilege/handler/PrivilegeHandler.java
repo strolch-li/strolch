@@ -764,9 +764,10 @@ public interface PrivilegeHandler {
 	}
 
 	/**
-	 * Issues a session for a registered external identity. The effective roles are computed atomically from the
-	 * identity's block state, its manual role override, or otherwise the given application-mapped roles. If the
-	 * effective roles change, all existing sessions of the identity are invalidated.
+	 * Issues a session for a registered external identity using the supplied application-mapped roles and preserving
+	 * previously persisted mapped groups. For both group and role mappings, prefer the overload which accepts both sets.
+	 * Local block and role-override controls are applied atomically and changes to effective access invalidate existing
+	 * sessions.
 	 *
 	 * @param userId      immutable Strolch user ID returned by {@link #registerExternalIdentity(User)}
 	 * @param mappedRoles roles derived by the application from verified provider attributes, may be empty
@@ -775,12 +776,32 @@ public interface PrivilegeHandler {
 	 *
 	 * @return the certificate of the new session
 	 *
-	 * @throws li.strolch.privilege.base.ExternalIdentityPendingException if the identity has no effective roles
+	 * @throws li.strolch.privilege.base.ExternalIdentityPendingException if the identity has no effective access
 	 * @throws AccessDeniedException                                      if the identity is blocked or unknown
 	 */
 	default Certificate authenticateExternalIdentity(String userId, Set<String> mappedRoles, String source,
 			boolean keepAlive) throws AccessDeniedException {
 		throw new UnsupportedOperationException("External identity authentication is not supported");
+	}
+
+	/**
+	 * Issues a session for a registered external identity with groups and roles derived from verified provider claims.
+	 * Local block and role-override controls are applied atomically by the persistence backend.
+	 *
+	 * @param userId       immutable Strolch user ID returned by {@link #registerExternalIdentity(User)}
+	 * @param mappedGroups Strolch groups derived from verified provider attributes, may be empty
+	 * @param mappedRoles  roles derived from verified provider attributes, may be empty
+	 * @param source       the source of the authentication request
+	 * @param keepAlive    whether the session may be refreshed
+	 *
+	 * @return the certificate of the new session
+	 *
+	 * @throws li.strolch.privilege.base.ExternalIdentityPendingException if the identity has no effective access
+	 * @throws AccessDeniedException                                      if the identity is blocked or unknown
+	 */
+	default Certificate authenticateExternalIdentity(String userId, Set<String> mappedGroups, Set<String> mappedRoles,
+			String source, boolean keepAlive) throws AccessDeniedException {
+		throw new UnsupportedOperationException("External identity group mapping is not supported");
 	}
 
 	/**

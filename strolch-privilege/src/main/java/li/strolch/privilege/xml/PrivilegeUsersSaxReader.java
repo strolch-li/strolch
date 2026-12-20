@@ -140,6 +140,8 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 		boolean externalIdentityBlocked;
 		boolean externalRoleOverridePresent;
 		final Set<String> externalRoleOverride;
+		boolean externalMappedGroupsPresent;
+		final Set<String> externalMappedGroups;
 		boolean externalMappedRolesPresent;
 		final Set<String> externalMappedRoles;
 		long authorizationVersion;
@@ -148,6 +150,7 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 			this.groups = new HashSet<>();
 			this.userRoles = new HashSet<>();
 			this.externalRoleOverride = new HashSet<>();
+			this.externalMappedGroups = new HashSet<>();
 			this.externalMappedRoles = new HashSet<>();
 		}
 
@@ -171,6 +174,8 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 				this.externalSubject = attributes.getValue(ATTR_SUBJECT);
 				this.externalIdentityBlocked = Boolean.parseBoolean(attributes.getValue(ATTR_BLOCKED));
 				this.externalRoleOverridePresent = Boolean.parseBoolean(attributes.getValue(ATTR_ROLE_OVERRIDE));
+				this.externalMappedGroupsPresent = Boolean.parseBoolean(
+						attributes.getValue(ATTR_MAPPED_GROUPS_PRESENT));
 				this.externalMappedRolesPresent = Boolean.parseBoolean(
 						attributes.getValue(ATTR_MAPPED_ROLES_PRESENT));
 			} else if (qName.equals(HISTORY)) {
@@ -199,12 +204,15 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 				case GROUP -> this.groups.add(getText());
 				case ROLE -> this.userRoles.add(getText());
 				case MANUAL_ROLE -> this.externalRoleOverride.add(getText());
+				case MAPPED_GROUP -> this.externalMappedGroups.add(getText());
 				case MAPPED_ROLE -> this.externalMappedRoles.add(getText());
 				case EXTERNAL_IDENTITY -> {
 					if (this.externalIssuer == null || this.externalSubject == null)
 						throw new IllegalArgumentException("External identity must contain an issuer and subject");
 					if (!this.externalRoleOverridePresent && !this.externalRoleOverride.isEmpty())
 						throw new IllegalArgumentException("Manual roles require an explicit role override");
+					if (!this.externalMappedGroupsPresent && !this.externalMappedGroups.isEmpty())
+						throw new IllegalArgumentException("Mapped groups require an explicit mapped-groups marker");
 				}
 				case USER -> {
 					if (this.history == null)
@@ -214,7 +222,8 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 							this.externalIdentityPresent && !this.externalRoleOverridePresent ? this.userRoles : Set.of();
 					ExternalIdentity externalIdentity = this.externalIdentityPresent ? new ExternalIdentity(
 							this.externalIssuer, this.externalSubject, this.externalIdentityBlocked,
-							this.externalRoleOverridePresent ? this.externalRoleOverride : null, mappedRoles) : null;
+							this.externalRoleOverridePresent ? this.externalRoleOverride : null,
+							this.externalMappedGroupsPresent ? this.externalMappedGroups : Set.of(), mappedRoles) : null;
 
 					User user = new User(this.userId, this.username, this.passwordCrypt, this.firstName, this.lastname,
 							this.userState, this.groups, this.userRoles, this.locale, this.parameters,

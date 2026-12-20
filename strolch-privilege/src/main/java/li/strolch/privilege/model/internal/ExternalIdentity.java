@@ -21,13 +21,19 @@ import java.util.Set;
 
 /**
  * The immutable issuer and subject binding for a verified external identity, together with local access controls.
- * A {@code null} role override means that policy-mapped roles apply; an empty set is an explicit no-role override.
+ * A {@code null} role override means that policy-mapped groups and roles apply; an empty set is an explicit no-access
+ * override.
  */
 public record ExternalIdentity(String issuer, String subject, boolean blocked, Set<String> roleOverride,
-		Set<String> mappedRoles) {
+		Set<String> mappedGroups, Set<String> mappedRoles) {
 
 	public ExternalIdentity(String issuer, String subject, boolean blocked, Set<String> roleOverride) {
-		this(issuer, subject, blocked, roleOverride, Set.of());
+		this(issuer, subject, blocked, roleOverride, Set.of(), Set.of());
+	}
+
+	public ExternalIdentity(String issuer, String subject, boolean blocked, Set<String> roleOverride,
+			Set<String> mappedRoles) {
+		this(issuer, subject, blocked, roleOverride, Set.of(), mappedRoles);
 	}
 
 	public ExternalIdentity {
@@ -35,6 +41,7 @@ public record ExternalIdentity(String issuer, String subject, boolean blocked, S
 		DBC.PRE.assertNotEmpty("subject must not be empty", subject);
 		if (roleOverride != null)
 			roleOverride = Set.copyOf(roleOverride);
+		mappedGroups = Set.copyOf(mappedGroups);
 		mappedRoles = Set.copyOf(mappedRoles);
 	}
 
@@ -43,15 +50,23 @@ public record ExternalIdentity(String issuer, String subject, boolean blocked, S
 	}
 
 	public ExternalIdentity withBlocked(boolean blocked) {
-		return new ExternalIdentity(this.issuer, this.subject, blocked, this.roleOverride, this.mappedRoles);
+		return new ExternalIdentity(this.issuer, this.subject, blocked, this.roleOverride, this.mappedGroups,
+				this.mappedRoles);
 	}
 
 	public ExternalIdentity withRoleOverride(Set<String> roleOverride) {
-		return new ExternalIdentity(this.issuer, this.subject, this.blocked, roleOverride, this.mappedRoles);
+		return new ExternalIdentity(this.issuer, this.subject, this.blocked, roleOverride, this.mappedGroups,
+				this.mappedRoles);
+	}
+
+	public ExternalIdentity withMappedGroups(Set<String> mappedGroups) {
+		return new ExternalIdentity(this.issuer, this.subject, this.blocked, this.roleOverride, mappedGroups,
+				this.mappedRoles);
 	}
 
 	public ExternalIdentity withMappedRoles(Set<String> mappedRoles) {
-		return new ExternalIdentity(this.issuer, this.subject, this.blocked, this.roleOverride, mappedRoles);
+		return new ExternalIdentity(this.issuer, this.subject, this.blocked, this.roleOverride, this.mappedGroups,
+				mappedRoles);
 	}
 
 	public ExternalIdentity clearRoleOverride() {

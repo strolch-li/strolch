@@ -15,12 +15,15 @@
  */
 package li.strolch.privilege.handler;
 
+import li.strolch.privilege.model.Group;
 import li.strolch.privilege.model.UserState;
 import li.strolch.privilege.model.internal.ExternalIdentity;
 import li.strolch.privilege.model.internal.User;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 final class ExternalIdentityPersistenceSupport {
@@ -35,7 +38,7 @@ final class ExternalIdentityPersistenceSupport {
 		if (candidate.getUserId() != null || candidate.getUserState() != UserState.REMOTE
 				|| candidate.getPasswordCrypt() != null || !candidate.getRoles().isEmpty()
 				|| !candidate.getGroups().isEmpty() || identity.blocked() || identity.roleOverride() != null
-				|| !identity.mappedRoles().isEmpty())
+				|| !identity.mappedGroups().isEmpty() || !identity.mappedRoles().isEmpty())
 			throw new IllegalArgumentException("A new external identity must be an unprivileged pending remote user");
 	}
 
@@ -48,23 +51,50 @@ final class ExternalIdentityPersistenceSupport {
 				.orElse(null);
 	}
 
-	static User withEffectiveRoles(User existing, ExternalIdentity identity, Object roleLock,
-			Predicate<String> roleExists, boolean incrementAuthorizationVersion) {
-		if (!existing.getGroups().isEmpty())
-			throw new IllegalStateException("External identities must not have local groups");
-
+	static User withEffectiveAccess(User existing, ExternalIdentity identity, Object groupLock,
+			Function<String, Group> groupByName, Object roleLock, Predicate<String> roleExists,
+			boolean incrementAuthorizationVersion) {
+		Set<String> mappedGroups = identity.mappedGroups();
+		Set<String> mappedRoles = identity.mappedRoles();
 		Set<String> effectiveRoles = effectiveRoles(identity);
+		Set<String> effectiveGroups = effectiveGroups(identity);
+		Set<String> groupRoles = new HashSet<>();
+		synchronized (groupLock) {
+			for (String group : mappedGroups) {
+				Group mappedGroup = groupByName.apply(group);
+				if (mappedGroup == null)
+					throw new IllegalArgumentException("Mapped external identity group does not exist: " + group);
+				groupRoles.addAll(mappedGroup.roles());
+			}
+		}
 		synchronized (roleLock) {
-			for (String role : effectiveRoles) {
+			Set<String> referencedRoles = new HashSet<>(mappedRoles);
+			referencedRoles.addAll(effectiveRoles);
+			referencedRoles.addAll(groupRoles);
+			for (String role : referencedRoles) {
 				if (!roleExists.test(role))
-					throw new IllegalArgumentException("Effective external identity role does not exist: " + role);
+					throw new IllegalArgumentException("External identity mapping references an unknown role: " + role);
 			}
 		}
 
-		User updated = existing.withExternalIdentity(identity).withRoles(effectiveRoles);
-		if (incrementAuthorizationVersion || !existing.getRoles().equals(effectiveRoles))
+		User updated = existing.withExternalIdentity(identity).withGroups(effectiveGroups).withRoles(effectiveRoles);
+		if (incrementAuthorizationVersion || !existing.getGroups().equals(effectiveGroups)
+				|| !existing.getRoles().equals(effectiveRoles))
 			updated = updated.withAuthorizationVersion(existing.getAuthorizationVersion() + 1);
 		return updated;
+	}
+
+	static void validateEffectiveAccess(User user) {
+		ExternalIdentity identity = user.getExternalIdentity();
+		if (identity != null && (!user.getGroups().equals(effectiveGroups(identity))
+				|| !user.getRoles().equals(effectiveRoles(identity))))
+			throw new IllegalArgumentException("External identity access must use the dedicated mapping operations");
+	}
+
+	static Set<String> effectiveGroups(ExternalIdentity identity) {
+		if (identity.blocked() || identity.roleOverride() != null)
+			return Set.of();
+		return identity.mappedGroups();
 	}
 
 	static Set<String> effectiveRoles(ExternalIdentity identity) {

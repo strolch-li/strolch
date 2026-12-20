@@ -77,11 +77,14 @@ public class PrivilegeUsersSaxWriter {
 					xmlWriter.writeAttribute(ATTR_BLOCKED, String.valueOf(externalIdentity.blocked()));
 					xmlWriter.writeAttribute(ATTR_ROLE_OVERRIDE,
 							String.valueOf(externalIdentity.roleOverride() != null));
+					xmlWriter.writeAttribute(ATTR_MAPPED_GROUPS_PRESENT, "true");
 					xmlWriter.writeAttribute(ATTR_MAPPED_ROLES_PRESENT, "true");
 					if (externalIdentity.roleOverride() != null) {
 						for (String role : externalIdentity.roleOverride())
 							writeStringElement(xmlWriter, MANUAL_ROLE, role);
 					}
+					for (String group : externalIdentity.mappedGroups())
+						writeStringElement(xmlWriter, MAPPED_GROUP, group);
 					for (String role : externalIdentity.mappedRoles())
 						writeStringElement(xmlWriter, MAPPED_ROLE, role);
 					xmlWriter.writeEndElement();

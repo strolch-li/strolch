@@ -342,6 +342,13 @@ public record User(String userId, String username, PasswordCrypt passwordCrypt, 
 				this.history, this.externalIdentity, this.authorizationVersion);
 	}
 
+	public User withGroups(Set<String> groups) {
+		DBC.PRE.assertNotNull("groups must not be null", groups);
+		return new User(this.userId, this.username, this.passwordCrypt, this.firstname, this.lastname, this.userState,
+				Set.copyOf(groups), this.roles, this.locale, this.properties, this.passwordChangeRequested, this.history,
+				this.externalIdentity, this.authorizationVersion);
+	}
+
 	public User withAuthorizationVersion(long authorizationVersion) {
 		return new User(this.userId, this.username, this.passwordCrypt, this.firstname, this.lastname, this.userState,
 				this.groups, this.roles, this.locale, this.properties, this.passwordChangeRequested, this.history,

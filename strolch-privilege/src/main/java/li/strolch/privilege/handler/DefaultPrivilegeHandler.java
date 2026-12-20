@@ -768,9 +768,12 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 				return null;
 			if (!current.getExternalIdentity().hasSameBinding(externalIdentity))
 				throw new IllegalArgumentException("An external identity binding is immutable");
-			ExternalIdentity controls = externalIdentity.withMappedRoles(current.getExternalIdentity().mappedRoles());
+			ExternalIdentity controls = externalIdentity
+					.withMappedGroups(current.getExternalIdentity().mappedGroups())
+					.withMappedRoles(current.getExternalIdentity().mappedRoles());
 			User candidate = current
 					.withExternalIdentity(controls)
+					.withGroups(ExternalIdentityPersistenceSupport.effectiveGroups(controls))
 					.withRoles(ExternalIdentityPersistenceSupport.effectiveRoles(controls));
 			privilegeContext.validateAction(
 					new SimpleRestrictable(PRIVILEGE_MODIFY_USER, new Tuple(current, candidate)));
@@ -791,8 +794,8 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 	@Override
 	public Certificate authenticateExternalIdentity(String userId, Set<String> mappedRoles, String source,
 			boolean keepAlive) throws AccessDeniedException {
-		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
 		DBC.PRE.assertNotNull("mappedRoles must not be null", mappedRoles);
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
 		DBC.PRE.assertNotEmpty("source must not be empty!", source);
 		User registered = this.persistenceHandler.getUserById(userId);
 		if (registered == null || registered.getExternalIdentity() == null)
@@ -801,22 +804,44 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 				() -> internalAuthenticateExternalIdentity(userId, mappedRoles, source, keepAlive));
 	}
 
+	@Override
+	public Certificate authenticateExternalIdentity(String userId, Set<String> mappedGroups, Set<String> mappedRoles,
+			String source, boolean keepAlive) throws AccessDeniedException {
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		DBC.PRE.assertNotNull("mappedGroups must not be null", mappedGroups);
+		DBC.PRE.assertNotNull("mappedRoles must not be null", mappedRoles);
+		DBC.PRE.assertNotEmpty("source must not be empty!", source);
+		User registered = this.persistenceHandler.getUserById(userId);
+		if (registered == null || registered.getExternalIdentity() == null)
+			throw new AccessDeniedException("The external identity is not registered");
+		return this.lockingHandler.lockedExecuteWithResult(registered.getUsername(),
+				() -> internalAuthenticateExternalIdentity(userId, mappedGroups, mappedRoles, source, keepAlive));
+	}
+
 	protected Certificate internalAuthenticateExternalIdentity(String userId, Set<String> mappedRoles, String source,
 			boolean keepAlive) throws AccessDeniedException {
+		User existing = this.persistenceHandler.getUserById(userId);
+		Set<String> mappedGroups = existing == null || existing.getExternalIdentity() == null ? Set.of() :
+				existing.getExternalIdentity().mappedGroups();
+		return internalAuthenticateExternalIdentity(userId, mappedGroups, mappedRoles, source, keepAlive);
+	}
+
+	protected Certificate internalAuthenticateExternalIdentity(String userId, Set<String> mappedGroups,
+			Set<String> mappedRoles, String source, boolean keepAlive) throws AccessDeniedException {
 		User before = this.persistenceHandler.getUserById(userId);
 		if (before == null || before.getExternalIdentity() == null || before.getUserState() != UserState.REMOTE)
 			throw new AccessDeniedException("The external identity is not registered or not remote");
 
 		User user;
 		try {
-			user = this.persistenceHandler.applyExternalIdentityRoles(userId, mappedRoles);
+			user = this.persistenceHandler.applyExternalIdentityAccess(userId, mappedGroups, mappedRoles);
 		} catch (RuntimeException e) {
-			logger.error("Failed to apply external identity roles for user ID {}", userId, e);
-			throw new AccessDeniedException("Failed to apply external identity roles");
+			logger.error("Failed to apply external identity access for user ID {}", userId, e);
+			throw new AccessDeniedException("Failed to apply external identity access");
 		}
 
 		if (user.getAuthorizationVersion() != before.getAuthorizationVersion()) {
-			logger.info("Effective roles of external identity {} changed; invalidating existing sessions",
+			logger.info("Effective access of external identity {} changed; invalidating existing sessions",
 					user.getUsername());
 			invalidateSessionsForUserId(userId);
 			persistSessionsImmediately();
@@ -824,7 +849,7 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 
 		if (user.getExternalIdentity().blocked())
 			throw new AccessDeniedException("The external identity is blocked");
-		if (user.getRoles().isEmpty())
+		if (streamAllRolesForUser(this.persistenceHandler, user).findAny().isEmpty())
 			throw new ExternalIdentityPendingException(userId);
 
 		UserHistory history = user.getHistory().withLastLogin(ZonedDateTime.now());
