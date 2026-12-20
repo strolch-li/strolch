@@ -99,8 +99,13 @@ public class RemoteGroupMappingModel {
 		}
 
 		// validate the configuration
-		if (!configJ.has(GROUP_CONFIGS) || !configJ.get(GROUP_CONFIGS).isJsonObject())
-			throw new IllegalStateException("JSON config is missing groupConfigs element!");
+		JsonElement groupConfigsE = configJ.get(GROUP_CONFIGS);
+		if (groupConfigsE == null)
+			this.groupConfigs = new JsonObject();
+		else if (groupConfigsE.isJsonObject())
+			this.groupConfigs = groupConfigsE.getAsJsonObject();
+		else
+			throw new IllegalStateException("JSON config groupConfigs element must be an object!");
 
 		this.remoteLocationToLocalLocationMap = new HashMap<>();
 		if (configJ.has(LOCATION_MAPPINGS)) {
@@ -119,8 +124,6 @@ public class RemoteGroupMappingModel {
 				this.remoteGroupToLocalGroupMap.put(ldapGroup, localGroup);
 			}
 		}
-
-		this.groupConfigs = configJ.get(GROUP_CONFIGS).getAsJsonObject();
 
 		this.userGroupOverrides = new HashMap<>();
 		if (configJ.has(USER_GROUP_OVERRIDES)) {
