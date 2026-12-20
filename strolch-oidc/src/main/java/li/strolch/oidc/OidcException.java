@@ -15,15 +15,31 @@
  */
 package li.strolch.oidc;
 
+import java.util.OptionalInt;
+
 public final class OidcException extends Exception {
 
 	private static final long serialVersionUID = 1L;
+	private final Integer httpStatus;
 
 	public OidcException(String message) {
-		super(message);
+		this(message, null, null);
 	}
 
 	public OidcException(String message, Throwable cause) {
+		this(message, cause, null);
+	}
+
+	public OidcException(String message, Throwable cause, int httpStatus) {
+		this(message, cause, Integer.valueOf(httpStatus));
+	}
+
+	private OidcException(String message, Throwable cause, Integer httpStatus) {
 		super(message, cause);
+		this.httpStatus = httpStatus;
+	}
+
+	public OptionalInt httpStatus() {
+		return this.httpStatus == null ? OptionalInt.empty() : OptionalInt.of(this.httpStatus);
 	}
 }

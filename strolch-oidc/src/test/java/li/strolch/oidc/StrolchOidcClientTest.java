@@ -67,6 +67,8 @@ public class StrolchOidcClientTest {
 	private AtomicReference<String> tokenRequestBody;
 	private AtomicReference<String> tokenRequestAuthorization;
 	private AtomicInteger tokenStatus;
+	private AtomicInteger discoveryStatus;
+	private AtomicReference<String> discoveryErrorBody;
 	private AtomicInteger discoveryRedirects;
 	private AtomicInteger jwksRedirects;
 	private AtomicInteger tokenRedirects;
@@ -79,6 +81,8 @@ public class StrolchOidcClientTest {
 		this.tokenRequestBody = new AtomicReference<>();
 		this.tokenRequestAuthorization = new AtomicReference<>();
 		this.tokenStatus = new AtomicInteger(200);
+		this.discoveryStatus = new AtomicInteger(200);
+		this.discoveryErrorBody = new AtomicReference<>("private-provider-response");
 		this.discoveryRedirects = new AtomicInteger();
 		this.jwksRedirects = new AtomicInteger();
 		this.tokenRedirects = new AtomicInteger();
@@ -141,6 +145,17 @@ public class StrolchOidcClientTest {
 		while (cause != null && !(cause instanceof IOException))
 			cause = cause.getCause();
 		assertTrue(cause != null, "Expected the refused discovery request cause to be preserved");
+	}
+
+	@Test
+	public void shouldPreserveNonSuccessDiscoveryHttpStatusWithoutResponseDetails() {
+		for (int status : List.of(302, 403, 429, 503)) {
+			this.discoveryStatus.set(status);
+			OidcException failure = assertThrows(OidcException.class, () -> newClient("client-secret"));
+			assertEquals(status, failure.httpStatus().orElseThrow());
+			assertEquals("OIDC metadata endpoint returned an unexpected status", failure.getMessage());
+			assertFalse(failure.getMessage().contains(this.discoveryErrorBody.get()));
+		}
 	}
 
 	@Test
@@ -464,7 +479,8 @@ public class StrolchOidcClientTest {
 	}
 
 	private void handleDiscovery(HttpExchange exchange) throws IOException {
-		respond(exchange, 200, discoveryJson());
+		int status = this.discoveryStatus.get();
+		respond(exchange, status, status == 200 ? discoveryJson() : this.discoveryErrorBody.get());
 	}
 
 	private void handleJwks(HttpExchange exchange) throws IOException {

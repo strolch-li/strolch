@@ -280,11 +280,10 @@ public final class StrolchOidcClient {
 					.build();
 			java.net.http.HttpResponse<InputStream> response = this.httpClient.send(request,
 					BodyHandlers.ofInputStream());
-			if (response.statusCode() != 200) {
-				response.body().close();
-				throw new OidcException("OIDC metadata endpoint returned an unexpected status");
-			}
 			try (InputStream input = response.body()) {
+				if (response.statusCode() != 200)
+					throw new OidcException("OIDC metadata endpoint returned an unexpected status", null,
+							response.statusCode());
 				byte[] bytes = input.readNBytes(MAX_METADATA_BYTES + 1);
 				if (bytes.length > MAX_METADATA_BYTES)
 					throw new OidcException("OIDC metadata response exceeded the size limit");
