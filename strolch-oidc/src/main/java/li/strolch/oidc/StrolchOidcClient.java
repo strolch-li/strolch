@@ -258,7 +258,7 @@ public final class StrolchOidcClient {
 		} catch (OidcException e) {
 			throw e;
 		} catch (Exception e) {
-			throw new OidcException("Unable to retrieve valid OIDC discovery metadata");
+			throw new OidcException("Unable to retrieve valid OIDC discovery metadata", e);
 		}
 	}
 
@@ -294,9 +294,9 @@ public final class StrolchOidcClient {
 			throw e;
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			throw new OidcException("OIDC metadata request was interrupted");
+			throw new OidcException("OIDC metadata request was interrupted", e);
 		} catch (IOException | RuntimeException e) {
-			throw new OidcException("OIDC metadata request failed");
+			throw new OidcException("OIDC metadata request failed", e);
 		}
 	}
 

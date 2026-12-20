@@ -22,4 +22,8 @@ public final class OidcException extends Exception {
 	public OidcException(String message) {
 		super(message);
 	}
+
+	public OidcException(String message, Throwable cause) {
+		super(message, cause);
+	}
 }

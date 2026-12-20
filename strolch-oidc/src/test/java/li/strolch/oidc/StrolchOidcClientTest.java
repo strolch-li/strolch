@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -122,6 +123,24 @@ public class StrolchOidcClientTest {
 		String expectedChallenge = CodeChallenge.compute(CodeChallengeMethod.S256,
 				new CodeVerifier(transaction.codeVerifier())).getValue();
 		assertEquals(expectedChallenge, parameters.get("code_challenge"));
+	}
+
+	@Test
+	public void shouldPreserveDiscoveryNetworkFailureCause() throws Exception {
+		int port;
+		try (ServerSocket socket = new ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"))) {
+			port = socket.getLocalPort();
+		}
+		OidcClientConfiguration configuration = new OidcClientConfiguration(
+				URI.create("http://127.0.0.1:" + port + "/issuer"), "client-id", "client-secret",
+				URI.create("http://127.0.0.1:8181/oidc/callback"), Set.of("RS256"), true, Duration.ofSeconds(2),
+				Duration.ofSeconds(3), Duration.ofSeconds(2), Duration.ofMinutes(5));
+
+		OidcException failure = assertThrows(OidcException.class, () -> new StrolchOidcClient(configuration));
+		Throwable cause = failure;
+		while (cause != null && !(cause instanceof IOException))
+			cause = cause.getCause();
+		assertTrue(cause != null, "Expected the refused discovery request cause to be preserved");
 	}
 
 	@Test
