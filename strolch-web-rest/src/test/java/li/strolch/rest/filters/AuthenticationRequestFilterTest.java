@@ -57,6 +57,9 @@ public class AuthenticationRequestFilterTest {
 
 		assertTrue(paths.contains("strolch/oidc/login"));
 		assertTrue(paths.contains("strolch/oidc/callback"));
+		assertTrue(paths.contains("strolch/oidc/link/callback"));
+		assertFalse(paths.contains("strolch/oidc/link/start"));
+		assertFalse(paths.contains("strolch/oidc/link/confirm"));
 		assertFalse(paths.contains("oidc/login"));
 		assertFalse(paths.contains("oidc/callback"));
 		assertFalse(paths.contains("oidc/config"));

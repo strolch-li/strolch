@@ -97,6 +97,7 @@ public class AuthenticationRequestFilter implements ContainerRequestFilter {
 		paths.add("strolch/authentication/sso");
 		paths.add("strolch/oidc/login");
 		paths.add("strolch/oidc/callback");
+		paths.add("strolch/oidc/link/callback");
 		paths.add("strolch/version");
 		paths.add("strolch/languages");
 		return paths;
