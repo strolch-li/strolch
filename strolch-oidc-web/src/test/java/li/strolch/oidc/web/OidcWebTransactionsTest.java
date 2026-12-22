@@ -19,6 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.UriInfo;
+import li.strolch.oidc.VerifiedOidcIdentityFixture;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
@@ -32,6 +33,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -57,6 +59,74 @@ class OidcWebTransactionsTest {
 				URI.create("https://intruvia.example/api/v1/oidc/callback"), URI.create("https://intruvia.example/"),
 				URI.create("https://intruvia.example/#sso-pending"), URI.create("https://intruvia.example/#sso-denied"),
 				URI.create("https://intruvia.example/#sso-failed"), false));
+	}
+
+	@Test
+	void linkResourceUsesFixedSameOriginCallbackAndContextBoundCookies() {
+		assertEquals("strolch/oidc/link", OidcWebLinkResource.class.getAnnotation(Path.class).value());
+		var configuration = new OidcWebLinkConfiguration(
+				URI.create("https://intruvia.example/api/v2/strolch/oidc/link/callback"),
+				URI.create("https://intruvia.example/account/link"), false);
+		assertEquals("/api/v2/strolch/oidc/link", configuration.confirmationCookiePath());
+		assertTrue(configuration.transactionCookie("binding", false).isHttpOnly());
+		assertTrue(configuration.transactionCookie("binding", false).isSecure());
+		assertEquals("LAX", configuration.transactionCookie("binding", false).getSameSite().name());
+		assertEquals("STRICT", configuration.confirmationCookie("stage", "token", false).getSameSite().name());
+		assertThrows(IllegalArgumentException.class, () -> new OidcWebLinkConfiguration(
+				URI.create("https://intruvia.example/api/v2/strolch/oidc/link/callback"),
+				URI.create("https://evil.example/account/link"), false));
+		assertThrows(IllegalArgumentException.class, () -> new OidcWebLinkConfiguration(
+				URI.create("http://intruvia.example/api/v2/strolch/oidc/link/callback"),
+				URI.create("http://intruvia.example/account/link"), true));
+	}
+
+	@Test
+	void linkTransactionAndStageAreBoundedSingleUseAndSessionSpecific() {
+		var clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+		var transactions = new OidcWebLinkTransactions(clock, 1, Duration.ofMinutes(5));
+		var session = new OidcWebLinkSession("user-1", "session-1", clock.instant().plusSeconds(600));
+		var transaction = new Transaction("link-state", clock.instant().plusSeconds(300));
+		String binding = transactions.add(transaction, "provider-a", session);
+
+		assertNotNull(binding);
+		assertNotNull(transactions.bindingForState("link-state"));
+		assertNull(transactions.take(binding, "wrong-state"));
+		assertNull(transactions.add(new Transaction("other", clock.instant().plusSeconds(300)), "provider-a", session),
+				"Pending transaction capacity must be bounded");
+
+		var taken = transactions.take(binding, "link-state");
+		assertNotNull(taken);
+		assertNull(transactions.take(binding, "link-state"), "An authorization transaction must be one-use");
+		var verifiedIdentity = VerifiedOidcIdentityFixture.create("https://issuer.example", "subject-1");
+		var staged = transactions.stage(taken, verifiedIdentity);
+		assertNotNull(staged);
+		assertEquals(1, transactions.size());
+		assertNull(transactions.add(new Transaction("other", clock.instant().plusSeconds(300)), "provider-a", session),
+				"Staged identities must count against transaction capacity");
+		assertTrue(transactions.listStages(session).size() == 1);
+		assertFalse(transactions.listStages(new OidcWebLinkSession("user-2", "session-2",
+				clock.instant().plusSeconds(300))).size() > 0);
+		assertNull(transactions.takeStage(staged.stageId(), staged.cookieToken(),
+				new OidcWebLinkSession("user-2", "session-2", clock.instant().plusSeconds(300))));
+		var consumed = transactions.takeStage(staged.stageId(), staged.cookieToken(), session);
+		assertNotNull(consumed);
+		assertEquals("subject-1", consumed.identity().subject());
+		assertNull(transactions.takeStage(staged.stageId(), staged.cookieToken(), session),
+				"A confirmation stage must be one-use");
+		assertEquals(0, transactions.size());
+	}
+
+	@Test
+	void linkStagesExpireAndCannotBeConsumedAfterTheInitiatingSessionExpires() {
+		var clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+		var transactions = new OidcWebLinkTransactions(clock, 1, Duration.ofSeconds(2));
+		var session = new OidcWebLinkSession("user-1", "session-1", clock.instant().plusSeconds(1));
+		var transaction = new Transaction("expiring-state", clock.instant().plusSeconds(60));
+		String binding = transactions.add(transaction, "provider-a", session);
+		assertNotNull(binding);
+		clock.advance(Duration.ofSeconds(1));
+		assertNull(transactions.take(binding, "expiring-state"));
+		assertEquals(0, transactions.size());
 	}
 
 	@Test

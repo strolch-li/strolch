@@ -1,9 +1,10 @@
 # Strolch OIDC web integration
 
 `strolch-oidc-web` is an optional JAX-RS browser adapter over `strolch-oidc`. It provides reusable authorization-code
-login and callback endpoints; it does not select application roles, link accounts, or issue application sessions.
-Applications explicitly register `OidcWebResource` and provide an `OidcWebApplication` policy hook. A missing hook is
-not allowed, and the module itself has no role-grant defaults.
+login endpoints and a separate, opt-in self-service identity-linking resource. It does not select application roles or
+issue application sessions. Applications explicitly register `OidcWebResource` with an `OidcWebApplication` policy
+hook, and register `OidcWebLinkResource` separately with an `OidcWebLinkApplication` hook. Missing hooks are not
+allowed, and the module itself has no role-grant defaults.
 
 ## Browser and server flow
 
@@ -61,16 +62,68 @@ Implement both `OidcWebApplication` methods:
   `authorized(sessionCookie)` only after the application's normal session checks and issuance succeed. Do not use email,
   preferred username, or an arbitrary provider group as identity proof or implicit privilege input.
 
-This module includes routes in the standard Strolch REST authentication filter's unauthenticated route list. Mounting it
-in a different REST stack requires equivalent unauthenticated access to the initiation and callback endpoints while
-keeping application authorization in the hook.
+The standard Strolch REST authentication filter allows the login route and callback plus only the link callback without
+an application session. The link start, pending, confirm, bindings, and unlink routes remain authenticated. Mounting
+these resources in a different REST stack requires the same narrow callback exemption while keeping application
+authorization and CSRF validation in the hooks.
+
+## Self-service identity linking
+
+`OidcWebLinkResource` is a separate, opt-in resource. It does not change `OidcWebResource` login semantics and does not
+revoke the local session at initiation. Register one long-lived link resource only when the application provides an
+`OidcWebLinkApplication`, a fixed callback/configuration, and a server-side allowlist of provider IDs. For each provider,
+create a dedicated OIDC client whose configured redirect URI is the fixed link callback, for example
+`https://app.example.org/strolch/oidc/link/callback`; do not reuse the login client's callback configuration.
+
+```java
+URI linkCallback = URI.create("https://app.example.org/strolch/oidc/link/callback");
+var linkProtocol = new StrolchOidcClient(OidcClientConfiguration.withDefaults(
+        issuer, clientId, clientSecret, linkCallback, false));
+var linkWebClient = new StrolchOidcWebClient(linkProtocol);
+var linkConfiguration = new OidcWebLinkConfiguration(
+        linkCallback, URI.create("https://app.example.org/account/link"), false);
+resourceConfig.register(new OidcWebLinkResource(
+        linkConfiguration, Map.of("corporate", () -> linkWebClient), linkingApplication));
+```
+
+The provider identifier is selected by the browser from the application's UI, but it is resolved only through the
+server-created map. The browser cannot supply an issuer, discovery URL, redirect URI, client secret, or arbitrary
+provider. The map key must match `[A-Za-z0-9._-]{1,64}`. The callback and confirmation redirect are fixed at
+configuration time, same-origin, query-free URIs; production uses HTTPS and Secure cookies.
+
+The resource contract is:
+
+| Endpoint | Contract |
+| --- | --- |
+| `POST /strolch/oidc/link/start` | Same-origin JSON `{ "providerId": "corporate", "password": "..." }`. The application hook validates CSRF, confirms the current certificate belongs to an enabled local account, and performs fresh local-password verification. The resource returns `{ "authorizationUri": "..." }` and sets a per-flow HttpOnly `SameSite=Lax` browser-binding cookie. |
+| `GET /strolch/oidc/link/callback?code=...&state=...` | Fixed provider callback; it does not require the application session cookie. The resource validates unique callback parameters and the one-use transaction/cookie binding, exchanges the code, and stages the verified identity server-side. It redirects only to the configured confirmation page and clears the transaction cookie. |
+| `GET /strolch/oidc/link/pending` | Authenticated application session. Returns pending `stageId`, `providerId`, and expiry values for the same initiating user/session only; `stageId` is a UI reference, not proof. |
+| `POST /strolch/oidc/link/confirm` | Same-origin JSON `{ "stageId": "...", "confirm": true }`, with CSRF validation in the application hook and the per-stage HttpOnly `SameSite=Strict` cookie. The application must confirm the same stable user ID and session ID that initiated the flow before committing. |
+| `GET /strolch/oidc/link/bindings` | Authenticated list of exact issuer/subject pairs for the current local account only. Responses are `no-store`. |
+| `POST /strolch/oidc/link/unlink` | Same-origin JSON `{ "issuer": "...", "subject": "...", "password": "..." }`. The application reauthenticates the local account and unlinks only that exact pair. |
+
+The hook must implement `beginLink`, `currentLinkSession`, `confirmLink`, `listLinkedIdentities`, and `unlinkIdentity`.
+`beginLink` returns a server-derived `OidcWebLinkSession` containing the stable Strolch user ID, certificate session ID,
+and expiry; never accept those values from the browser. At confirmation, revalidate CSRF, the exact active certificate,
+local account state, session ID, and expiry, then pass the staged `VerifiedOidcIdentity` to the Strolch privilege
+handler. The browser never supplies provider identity as proof. Use the core `reauthenticateLocalAccount`,
+`linkLocalIdentity`, `getLocalIdentityBindings`, and `unlinkLocalIdentity` operations; do not directly update users or
+REMOTE identity role mappings.
+
+Link and unlink increment the local account authorization version and invalidate every session, including the current
+one; the user must sign in again. An unlinked exact pair remains reserved against automatic REMOTE provisioning until a
+privileged, audited recovery releases it. Linking the same pair back to its original owner still requires fresh local
+proof and provider verification. See [`ExternalIdentityPersistence.md`](../strolch-privilege/docs/ExternalIdentityPersistence.md)
+for migration, tombstones, storage atomicity, audit limits, and recovery guidance.
 
 ## Operational and logging limits
 
-Transactions are held in memory in the resource instance, expire no later than their protocol transaction, and are
-bounded by the configured capacity (default 1,024). They are lost on restart and are not shared across instances. Do
-not run this resource on multiple nodes or behind nondeterministic load balancing until a shared store with atomic
-single-use consumption is implemented; sticky routing does not survive restart or failover.
+Login transactions are held in memory in the login resource instance, expire no later than their protocol transaction,
+and are bounded by its configured capacity. Link transactions and staged identities use a separate in-memory store,
+with a five-minute default lifetime and 256 total pending/staged entries (configurable to at most 2,048). All are lost
+on restart and are not shared across instances. Do not register either resource on multiple nodes or behind
+nondeterministic load balancing until a shared store with atomic single-use consumption is implemented; sticky routing
+does not survive restart or failover.
 
 Strolch REST diagnostics and audit records omit query parameters, redact credential-like headers, and never print
 cookie values. This does not control ingress, reverse-proxy, CDN, browser-history, or identity-provider logs. Configure

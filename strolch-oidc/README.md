@@ -14,14 +14,32 @@ role policy must still come from the verified ID token and be explicitly selecte
 ## Integrating a web application
 
 For reusable JAX-RS login and callback endpoints over this protocol client, use the optional
-[`strolch-oidc-web` module](../strolch-oidc-web/README.md). Applications still own verified-identity linking,
-authorization, CSRF, and application-session issuance.
+[`strolch-oidc-web` module](../strolch-oidc-web/README.md). It also provides an opt-in explicit linking ceremony when
+used with the supported Strolch privilege persistence handlers. Applications still provide the server-side session,
+CSRF, provider allowlist, and application authorization hooks.
 
 This module is the protocol-verification library, not an HTTP server or a complete login system. Applications can use
 `strolch-oidc-web` for the shared JAX-RS initiation/callback flow, or implement their own browser endpoints and
-transaction storage. In either case the application owns account linking, authorization policy, CSRF, and application
-session management. The paths in the direct-integration examples below are chosen by the application; the protocol
-library does not register them.
+transaction storage. Application session management and CSRF remain application responsibilities. When linking is
+enabled, Strolch privilege owns the exact-pair binding, authorization-version revocation, and persistence semantics;
+application code must not infer ownership from username, email, or other claims. The paths in the direct-integration
+examples below are chosen by the application; the protocol library does not register them.
+
+### Linked identity boundary
+
+`VerifiedOidcIdentity` is produced only after authorization-code exchange and ID-token validation. Its exact `(issuer,
+subject)` pair is the only provider identity key suitable for linking. A local account may own multiple pairs, but a
+pair already assigned to a local or REMOTE account is a collision; applications must not merge accounts or fall back
+to automatic REMOTE provisioning after a local unlink. Linked authentication uses the local account's current state
+and Strolch privileges, not provider-mapped grants.
+
+For browser-based self-service linking, register the opt-in `OidcWebLinkResource` from `strolch-oidc-web`, configure a
+fixed provider allowlist and callback, and implement its `OidcWebLinkApplication` hooks. The hooks must bind the flow to
+the authenticated local user and stable session ID, validate same-origin/CSRF policy, require fresh local-password proof
+at initiation and unlink, and require explicit same-session confirmation after the provider callback. See the
+[`strolch-oidc-web` linking contract](../strolch-oidc-web/README.md#self-service-identity-linking) and the
+[`ExternalIdentityPersistence` guide](../strolch-privilege/docs/ExternalIdentityPersistence.md) for storage, migration,
+revocation, recovery, audit, and single-writer constraints.
 
 ### Pocket ID setup
 
