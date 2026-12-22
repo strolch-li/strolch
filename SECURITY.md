@@ -6,9 +6,9 @@ Please use the table below to see if the version you are using is currently supp
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2.6.x   | ✅ |
-| 2.5.x   | ✅ |
-| < 2.5   | ❌ |
+| 2.9.x   | ✅ |
+| 2.8.x   | ✅ |
+| < 2.7   | ❌ |
 
 ## Reporting a Vulnerability
 
