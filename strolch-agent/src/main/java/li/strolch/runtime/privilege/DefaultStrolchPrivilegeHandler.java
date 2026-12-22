@@ -26,7 +26,9 @@ import li.strolch.privilege.helper.PrivilegeInitializer;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.privilege.model.Usage;
+import li.strolch.privilege.model.internal.ExternalIdentityBinding;
 import li.strolch.privilege.model.internal.PrivilegeContainerModel;
+import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.xml.PrivilegeConfigSaxReader;
 import li.strolch.runtime.StrolchConstants;
 import li.strolch.runtime.configuration.ComponentConfiguration;
@@ -37,6 +39,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.text.MessageFormat;
+import java.util.List;
 import java.util.Map;
 
 import static java.lang.Boolean.parseBoolean;
@@ -204,6 +207,70 @@ public class DefaultStrolchPrivilegeHandler extends StrolchComponent implements 
 	}
 
 	@Override
+	public Certificate authenticateLinkedIdentity(ExternalIdentityBinding binding, String source) {
+		assertContainerStarted();
+		Certificate certificate = this.privilegeHandler.authenticateLinkedIdentity(binding, source, false);
+		writeAudit(certificate, LOGIN, AccessType.CREATE, certificate.getUsername());
+		return certificate;
+	}
+
+	@Override
+	public void reauthenticateLocalAccount(Certificate certificate, char[] password) {
+		assertContainerStarted();
+		try {
+			this.privilegeHandler.reauthenticateLocalAccount(certificate, password);
+		} catch (RuntimeException e) {
+			writeIdentityAudit(certificate, "LINK", "DENIED", certificate == null ? null : certificate.getUserId());
+			throw e;
+		}
+	}
+
+	@Override
+	public List<ExternalIdentityBinding> getLocalIdentityBindings(Certificate certificate) {
+		assertContainerStarted();
+		return this.privilegeHandler.getLocalIdentityBindings(certificate);
+	}
+
+	@Override
+	public void linkLocalIdentity(Certificate certificate, ExternalIdentityBinding binding) {
+		assertContainerStarted();
+		try {
+			User linked = this.privilegeHandler.linkLocalIdentity(certificate, binding);
+			pruneInvalidatedUserSessions(linked.getUserId());
+			writeIdentityAudit(certificate, "LINK", "SUCCESS", linked.getUserId());
+		} catch (RuntimeException e) {
+			writeIdentityAudit(certificate, "LINK", "DENIED", certificate == null ? null : certificate.getUserId());
+			throw e;
+		}
+	}
+
+	@Override
+	public void unlinkLocalIdentity(Certificate certificate, ExternalIdentityBinding binding, char[] password) {
+		assertContainerStarted();
+		try {
+			User unlinked = this.privilegeHandler.unlinkLocalIdentity(certificate, binding, password);
+			pruneInvalidatedUserSessions(unlinked.getUserId());
+			writeIdentityAudit(certificate, "UNLINK", "SUCCESS", unlinked.getUserId());
+		} catch (RuntimeException e) {
+			writeIdentityAudit(certificate, "UNLINK", "DENIED", certificate == null ? null : certificate.getUserId());
+			throw e;
+		}
+	}
+
+	@Override
+	public String releaseLocalIdentityReservation(Certificate certificate, ExternalIdentityBinding binding) {
+		assertContainerStarted();
+		try {
+			String ownerUserId = this.privilegeHandler.releaseLocalIdentityReservation(certificate, binding);
+			writeIdentityAudit(certificate, "RESERVATION_RELEASE", "SUCCESS", ownerUserId);
+			return ownerUserId;
+		} catch (RuntimeException e) {
+			writeIdentityAudit(certificate, "RESERVATION_RELEASE", "DENIED", "unknown");
+			throw e;
+		}
+	}
+
+	@Override
 	public Certificate refreshSession(Certificate certificate, String source) {
 		assertContainerStarted();
 		Certificate refreshedCert = this.privilegeHandler.refresh(certificate, source);
@@ -232,6 +299,35 @@ public class DefaultStrolchPrivilegeHandler extends StrolchComponent implements 
 				tx.commitOnClose();
 			}
 		}
+	}
+
+	private void writeIdentityAudit(Certificate certificate, String action, String outcome, String affectedUserId) {
+		if (certificate == null)
+			return;
+		String target = affectedUserId == null ? "unknown" : affectedUserId;
+		try {
+			if (hasTx()) {
+				StrolchTransaction tx = getTx();
+				tx.add(tx.auditFrom(AccessType.EXECUTE, PRIVILEGE, "ExternalIdentity" + action,
+						target + ":" + outcome));
+			} else {
+				var realm = getContainer().getRealm(certificate);
+				try (StrolchTransaction tx = openTx(certificate, "ExternalIdentity" + action, realm)) {
+					tx.add(tx.auditFrom(AccessType.EXECUTE, PRIVILEGE, "ExternalIdentity" + action,
+							target + ":" + outcome));
+					tx.commitOnClose();
+				}
+			}
+		} catch (Exception e) {
+			logger.error("Failed to audit external identity {} with outcome {} for actor {} and account {}", action,
+					outcome, certificate.getUsername(), target, e);
+		}
+	}
+
+	private void pruneInvalidatedUserSessions(String userId) {
+		if (getContainer().hasComponent(li.strolch.runtime.sessions.StrolchSessionHandler.class))
+			getContainer().getComponent(li.strolch.runtime.sessions.StrolchSessionHandler.class)
+					.pruneInvalidatedUserSessions(userId);
 	}
 
 	private static StrolchTransaction openTx(Certificate certificate, String login, StrolchRealm realm) {

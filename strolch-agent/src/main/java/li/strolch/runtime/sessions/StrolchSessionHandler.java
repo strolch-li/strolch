@@ -21,6 +21,7 @@ import li.strolch.privilege.base.PrivilegeException;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.privilege.model.Usage;
+import li.strolch.privilege.model.internal.ExternalIdentityBinding;
 
 import java.util.List;
 import java.util.Locale;
@@ -115,6 +116,14 @@ public interface StrolchSessionHandler {
 	default Certificate authenticateExternalIdentity(String userId, java.util.Set<String> mappedRoles,
 			String source) {
 		throw new UnsupportedOperationException("External identity authentication is not supported");
+	}
+
+	default Certificate authenticateLinkedIdentity(ExternalIdentityBinding binding, String source) {
+		throw new UnsupportedOperationException("Linked external identity authentication is not supported");
+	}
+
+	default void pruneInvalidatedUserSessions(String userId) {
+		throw new UnsupportedOperationException("User session revocation is not supported");
 	}
 
 	/**

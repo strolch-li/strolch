@@ -25,6 +25,7 @@ import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.privilege.model.SimpleRestrictable;
 import li.strolch.privilege.model.Usage;
+import li.strolch.privilege.model.internal.ExternalIdentityBinding;
 import li.strolch.runtime.configuration.ComponentConfiguration;
 import li.strolch.runtime.privilege.PrivilegeHandler;
 import li.strolch.utils.dbc.DBC;
@@ -208,6 +209,34 @@ public class DefaultStrolchSessionHandler extends StrolchComponent implements St
 		recordLogon();
 
 		return certificate;
+	}
+
+	@Override
+	public Certificate authenticateLinkedIdentity(ExternalIdentityBinding binding, String source) {
+		Certificate certificate = this.privilegeHandler.authenticateLinkedIdentity(binding, source);
+		this.certificateMap.put(certificate.getSessionId(), certificate);
+		logger.info("{} sessions currently active.", this.certificateMap.size());
+		recordLogon();
+		return certificate;
+	}
+
+	@Override
+	public void pruneInvalidatedUserSessions(String userId) {
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		boolean removed = false;
+		for (Certificate certificate : this.certificateMap.values()) {
+			if (!userId.equals(certificate.getUserId()))
+				continue;
+			try {
+				this.privilegeHandler.validate(certificate);
+			} catch (Exception e) {
+				removed |= this.certificateMap.remove(certificate.getSessionId(), certificate);
+			}
+		}
+		if (removed) {
+			logger.info("{} sessions currently active.", this.certificateMap.size());
+			recordLogon();
+		}
 	}
 
 	@Override

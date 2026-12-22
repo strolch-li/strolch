@@ -21,7 +21,10 @@ import li.strolch.privilege.handler.SystemActionWithResult;
 import li.strolch.privilege.model.Certificate;
 import li.strolch.privilege.model.PrivilegeContext;
 import li.strolch.privilege.model.Usage;
+import li.strolch.privilege.model.internal.ExternalIdentityBinding;
 import li.strolch.runtime.StrolchConstants;
+
+import java.util.List;
 
 /**
  * The privilege handler for authenticating users and performing actions as a system user
@@ -112,6 +115,33 @@ public interface PrivilegeHandler {
 	default Certificate authenticateExternalIdentity(String userId, java.util.Set<String> mappedRoles, String source)
 			throws PrivilegeException {
 		throw new UnsupportedOperationException("External identity authentication is not supported");
+	}
+
+	default Certificate authenticateLinkedIdentity(ExternalIdentityBinding binding, String source)
+			throws PrivilegeException {
+		throw new UnsupportedOperationException("Linked external identity authentication is not supported");
+	}
+
+	default void reauthenticateLocalAccount(Certificate certificate, char[] password) throws PrivilegeException {
+		throw new UnsupportedOperationException("Local account reauthentication is not supported");
+	}
+
+	default List<ExternalIdentityBinding> getLocalIdentityBindings(Certificate certificate) throws PrivilegeException {
+		throw new UnsupportedOperationException("Local external identity linking is not supported");
+	}
+
+	default void linkLocalIdentity(Certificate certificate, ExternalIdentityBinding binding) throws PrivilegeException {
+		throw new UnsupportedOperationException("Local external identity linking is not supported");
+	}
+
+	default void unlinkLocalIdentity(Certificate certificate, ExternalIdentityBinding binding, char[] password)
+			throws PrivilegeException {
+		throw new UnsupportedOperationException("Local external identity unlinking is not supported");
+	}
+
+	default String releaseLocalIdentityReservation(Certificate certificate, ExternalIdentityBinding binding)
+			throws PrivilegeException {
+		throw new UnsupportedOperationException("External identity reservation recovery is not supported");
 	}
 
 	/**
