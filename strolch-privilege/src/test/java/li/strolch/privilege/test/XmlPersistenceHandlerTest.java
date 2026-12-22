@@ -29,6 +29,7 @@ import li.strolch.privilege.model.Group;
 import li.strolch.privilege.model.Privilege;
 import li.strolch.privilege.model.UserState;
 import li.strolch.privilege.model.internal.ExternalIdentity;
+import li.strolch.privilege.model.internal.ExternalIdentityBinding;
 import li.strolch.privilege.model.internal.Role;
 import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.model.internal.UserHistory;
@@ -888,6 +889,293 @@ public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		}
 	}
 
+	@Test
+	public void shouldPersistLocalIdentityBindingsAndRevocationReservations() throws Exception {
+		XmlPersistenceHandler handler = newExternalIdentityHandler();
+		ExternalIdentityBinding first = new ExternalIdentityBinding("https://idp.example", "Subject");
+		ExternalIdentityBinding caseVariant = new ExternalIdentityBinding("https://idp.example", "subject");
+		String localUserId;
+		try {
+			User local = handler.getUser("admin");
+			localUserId = local.getUserId();
+			long authorizationVersion = local.getAuthorizationVersion();
+			Set<String> localRoles = local.getRoles();
+			Set<String> localGroups = local.getGroups();
+
+			User linked = handler.linkLocalIdentity(localUserId, first);
+			linked = handler.linkLocalIdentity(localUserId, caseVariant);
+			assertEquals(Set.of(first, caseVariant), linked.getLocalIdentityBindings());
+			assertEquals(authorizationVersion + 2, linked.getAuthorizationVersion());
+			assertEquals(localRoles, linked.getRoles());
+			assertEquals(localGroups, linked.getGroups());
+			assertSame(linked, handler.getUserByIdentityBinding(first));
+			assertThrows(IllegalStateException.class, () -> handler.createOrResolveExternalIdentity(
+					newExternalCandidate("linked-remote", new ExternalIdentity(first.issuer(), first.subject(), false, null))));
+
+			handler.unlinkLocalIdentity(localUserId, first);
+			assertNull(handler.getUserByIdentityBinding(first));
+			assertEquals(localUserId, handler.getIdentityReservation(first).ownerUserId());
+		} finally {
+			handler.close();
+		}
+
+		XmlPersistenceHandler restarted = newHandler();
+		try {
+			restarted.initialize(externalIdentityParameters());
+			User local = restarted.getUserById(localUserId);
+			assertEquals(Set.of(caseVariant), local.getLocalIdentityBindings());
+			assertEquals(localUserId, restarted.getIdentityReservation(first).ownerUserId());
+			assertThrows(IllegalStateException.class, () -> restarted.createOrResolveExternalIdentity(
+					newExternalCandidate("reserved-remote", new ExternalIdentity(first.issuer(), first.subject(), false, null))));
+
+			restarted.linkLocalIdentity(localUserId, first);
+			restarted.unlinkLocalIdentity(localUserId, first);
+			restarted.releaseIdentityReservation(first, localUserId);
+			assertNull(restarted.getIdentityReservation(first));
+
+			User remote = restarted.createOrResolveExternalIdentity(
+					newExternalCandidate("released-remote", new ExternalIdentity(first.issuer(), first.subject(), false, null)));
+			restarted.removeUserById(remote.getUserId());
+			restarted.persist();
+			restarted.reload();
+			assertNull(restarted.getUserByIdentityBinding(first));
+			assertEquals(remote.getUserId(), restarted.getIdentityReservation(first).ownerUserId(),
+					"Deleting a user must not implicitly release its identity reservation");
+		} finally {
+			restarted.close();
+		}
+	}
+
+	@Test
+	public void shouldFailClosedAfterLocalIdentityUsersFileWriteFails() throws Exception {
+		XmlPersistenceHandler handler = newExternalIdentityHandler();
+		Path temporary = this.externalBasePath.resolve("PrivilegeUsers.xml.tmp");
+		try {
+			Files.createDirectory(temporary);
+			Files.writeString(temporary.resolve("blocker"), "not a file");
+			User local = handler.getUser("admin");
+			assertThrows(PrivilegeException.class, () -> handler.linkLocalIdentity(local.getUserId(),
+					new ExternalIdentityBinding("https://idp.example", "write-failure")));
+			assertThrows(IllegalStateException.class, () -> handler.getUserById(local.getUserId()),
+					"After an uncertain users-file write, the store must fail closed");
+		} finally {
+			Files.deleteIfExists(temporary.resolve("blocker"));
+			Files.deleteIfExists(temporary);
+			handler.close();
+		}
+	}
+
+	@Test
+	public void shouldSerializeConcurrentLocalIdentityClaims() throws Exception {
+		XmlPersistenceHandler handler = newExternalIdentityHandler();
+		User secondOwner = new User("binding-owner-2", "binding-owner-2", null, "Local", "Owner",
+				UserState.ENABLED, Set.of(), Set.of(), Locale.ROOT, Map.of(), false, UserHistory.EMPTY);
+		handler.addUser(secondOwner);
+		String firstOwnerId = handler.getUser("admin").getUserId();
+		ExternalIdentityBinding binding = new ExternalIdentityBinding("https://idp.example", "concurrent-subject");
+		CountDownLatch ready = new CountDownLatch(2);
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
+			Future<Boolean> first = executor.submit(() -> tryLinkLocal(handler, ready, start, firstOwnerId, binding));
+			Future<Boolean> second = executor.submit(
+					() -> tryLinkLocal(handler, ready, start, secondOwner.getUserId(), binding));
+			assertTrue(ready.await(10, TimeUnit.SECONDS), "Both local account owners must be ready");
+			start.countDown();
+			assertNotEquals(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS),
+					"Exactly one local account must claim the verified pair");
+			User owner = handler.getUserByIdentityBinding(binding);
+			assertNotNull(owner);
+			assertTrue(Set.of(firstOwnerId, secondOwner.getUserId()).contains(owner.getUserId()));
+		} finally {
+			start.countDown();
+			executor.shutdownNow();
+			try {
+				assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS), "Local identity claimants must terminate");
+			} finally {
+				handler.close();
+			}
+		}
+	}
+
+	@Test
+	public void shouldRejectDuplicateLocalIdentityBindingsOnLoad() throws Exception {
+		XmlPersistenceHandler handler = newExternalIdentityHandler();
+		try {
+			User local = handler.getUser("admin");
+			handler.linkLocalIdentity(local.getUserId(), new ExternalIdentityBinding("https://idp.example", "duplicate"));
+		} finally {
+			handler.close();
+		}
+
+		Path usersFile = this.externalBasePath.resolve("PrivilegeUsers.xml");
+		String xml = Files.readString(usersFile);
+		int entryStart = xml.indexOf("<" + LOCAL_IDENTITY_BINDING);
+		assertTrue(entryStart >= 0, "A local binding must be serialized");
+		int entryEnd = xml.indexOf("/>", entryStart) + 2;
+		assertTrue(entryEnd > entryStart, "The local binding must be an empty XML element");
+		String entry = xml.substring(entryStart, entryEnd);
+		Files.writeString(usersFile, xml.substring(0, entryStart) + entry + entry + xml.substring(entryEnd));
+
+		assertThrows(RuntimeException.class, () -> {
+			XmlPersistenceHandler invalid = newHandler();
+			try {
+				invalid.initialize(externalIdentityParameters());
+			} finally {
+				invalid.close();
+			}
+		});
+	}
+
+	@Test
+	public void shouldMigrateLegacyRemoteIdentityIntoReservationRegistry() throws Exception {
+		XmlPersistenceHandler handler = newExternalIdentityHandler();
+		ExternalIdentityBinding binding = new ExternalIdentityBinding("https://idp.example", "legacy-remote");
+		String remoteUserId;
+		try {
+			User remote = handler.createOrResolveExternalIdentity(
+					newExternalCandidate("legacy-remote", new ExternalIdentity(binding.issuer(), binding.subject(), false, null)));
+			remoteUserId = remote.getUserId();
+		} finally {
+			handler.close();
+		}
+
+		Path usersFile = this.externalBasePath.resolve("PrivilegeUsers.xml");
+		String xml = Files.readString(usersFile);
+		int reservationsStart = xml.indexOf("<" + IDENTITY_RESERVATIONS);
+		int reservationsEnd = xml.indexOf("</" + IDENTITY_RESERVATIONS + ">", reservationsStart)
+				+ ("</" + IDENTITY_RESERVATIONS + ">").length();
+		assertTrue(reservationsStart >= 0 && reservationsEnd > reservationsStart);
+		Files.writeString(usersFile,
+				xml.substring(0, reservationsStart) + xml.substring(reservationsEnd));
+
+		XmlPersistenceHandler migrated = newHandler();
+		try {
+			migrated.initialize(externalIdentityParameters());
+			assertEquals(remoteUserId, migrated.getIdentityReservation(binding).ownerUserId());
+			assertEquals(remoteUserId, migrated.getUserByIdentityBinding(binding).getUserId());
+		} finally {
+			migrated.close();
+		}
+	}
+
+	@Test
+	public void shouldAuthenticateLinkedIdentityAsLocalUserAndRevokeAfterUnlink() throws Exception {
+		PrivilegeHandler handler = newSessionPrivilegeHandler(true);
+		ExternalIdentityBinding binding = new ExternalIdentityBinding("https://idp.example", "local-login");
+		try {
+			Certificate original = handler.authenticate("admin", "admin".toCharArray(), false);
+			String userId = original.getUserId();
+			Set<String> localRoles = original.getUserRoles();
+			Set<String> localGroups = original.getUserGroups();
+
+			char[] confirmationPassword = "admin".toCharArray();
+			handler.reauthenticateLocalAccount(original, confirmationPassword);
+			assertArrayEquals(new char[confirmationPassword.length], confirmationPassword,
+					"Password confirmation must clear the supplied character array");
+
+			handler.linkLocalIdentity(original, binding);
+			assertThrows(PrivilegeException.class, () -> handler.validate(original),
+					"Linking must revoke the initiating local session");
+
+			Certificate linked = handler.authenticateLinkedIdentity(binding, "test", false);
+			assertEquals(userId, linked.getUserId());
+			assertEquals(localRoles, linked.getUserRoles());
+			assertEquals(localGroups, linked.getUserGroups());
+			assertEquals(UserState.ENABLED, linked.getUserState());
+			assertEquals(List.of(binding), handler.getLocalIdentityBindings(linked));
+
+			char[] wrongPassword = "wrong".toCharArray();
+			assertThrows(PrivilegeException.class,
+					() -> handler.unlinkLocalIdentity(linked, binding, wrongPassword));
+			assertArrayEquals(new char[wrongPassword.length], wrongPassword,
+					"Failed password confirmation must clear the supplied character array");
+			assertEquals(List.of(binding), handler.getLocalIdentityBindings(linked),
+					"A failed confirmation must not unlink the identity");
+
+			char[] unlinkPassword = "admin".toCharArray();
+			handler.unlinkLocalIdentity(linked, binding, unlinkPassword);
+			assertArrayEquals(new char[unlinkPassword.length], unlinkPassword);
+			assertThrows(PrivilegeException.class, () -> handler.validate(linked),
+					"Unlinking must revoke the linked session");
+			assertThrows(AccessDeniedException.class,
+					() -> handler.authenticateLinkedIdentity(binding, "test", false));
+
+			Certificate administrator = handler.authenticate("admin", "admin".toCharArray(), false);
+			assertEquals(userId, handler.releaseLocalIdentityReservation(administrator, binding));
+			assertNull(handler.getPersistenceHandler().getIdentityReservation(binding));
+		} finally {
+			handler.stop();
+		}
+	}
+
+	@Test
+	public void shouldRejectDisabledAndRolelessLinkedUsers() throws Exception {
+		PrivilegeHandler handler = newSessionPrivilegeHandler(true);
+		try {
+			User roleless = new User("roleless-linked", "roleless-linked", null, "Roleless", "User",
+					UserState.ENABLED, Set.of(), Set.of(), Locale.ROOT, Map.of(), false, UserHistory.EMPTY);
+			handler.getPersistenceHandler().addUser(roleless);
+			ExternalIdentityBinding rolelessBinding = new ExternalIdentityBinding("https://idp.example", "roleless");
+			handler.getPersistenceHandler().linkLocalIdentity(roleless.getUserId(), rolelessBinding);
+			assertThrows(AccessDeniedException.class,
+					() -> handler.authenticateLinkedIdentity(rolelessBinding, "test", false));
+
+			User disabled = new User("disabled-linked", "disabled-linked", null, "Disabled", "User",
+					UserState.DISABLED, Set.of(), Set.of("AppUser"), Locale.ROOT, Map.of(), false, UserHistory.EMPTY);
+			handler.getPersistenceHandler().addUser(disabled);
+			ExternalIdentityBinding disabledBinding = new ExternalIdentityBinding("https://idp.example", "disabled");
+			handler.getPersistenceHandler().linkLocalIdentity(disabled.getUserId(), disabledBinding);
+			assertThrows(AccessDeniedException.class,
+					() -> handler.authenticateLinkedIdentity(disabledBinding, "test", false));
+		} finally {
+			handler.stop();
+		}
+	}
+
+	@Test
+	public void shouldNotIssueAValidCertificateWhenUnlinkRacesLinkedAuthentication() throws Exception {
+		PrivilegeHandler handler = newSessionPrivilegeHandler(true);
+		ExternalIdentityBinding binding = new ExternalIdentityBinding("https://idp.example", "racing-unlink");
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		CountDownLatch ready = new CountDownLatch(2);
+		CountDownLatch start = new CountDownLatch(1);
+		try {
+			Certificate local = handler.authenticate("admin", "admin".toCharArray(), false);
+			handler.linkLocalIdentity(local, binding);
+			Certificate linked = handler.authenticateLinkedIdentity(binding, "test", false);
+
+			Future<Certificate> authentication = executor.submit(() -> {
+				ready.countDown();
+				start.await();
+				try {
+					return handler.authenticateLinkedIdentity(binding, "race", false);
+				} catch (AccessDeniedException expected) {
+					return null;
+				}
+			});
+			Future<Boolean> unlink = executor.submit(() -> {
+				ready.countDown();
+				start.await();
+				handler.unlinkLocalIdentity(linked, binding, "admin".toCharArray());
+				return true;
+			});
+			assertTrue(ready.await(10, TimeUnit.SECONDS));
+			start.countDown();
+			assertTrue(unlink.get(10, TimeUnit.SECONDS));
+			Certificate racedCertificate = authentication.get(10, TimeUnit.SECONDS);
+			assertNull(handler.getPersistenceHandler().getUserByIdentityBinding(binding));
+			if (racedCertificate != null)
+				assertThrows(PrivilegeException.class, () -> handler.validate(racedCertificate),
+						"Any certificate issued before unlink commits must be revoked by the unlink");
+		} finally {
+			start.countDown();
+			executor.shutdownNow();
+			assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+			handler.stop();
+		}
+	}
+
 	private static void copyModelFixtures(Path destination) throws Exception {
 		for (String file : List.of("PrivilegeUsers.xml", "PrivilegeGroups.xml", "PrivilegeRoles.xml"))
 			Files.copy(Path.of(SRC_TEST_RESOURCES_CONFIG, file), destination.resolve(file));
@@ -918,6 +1206,18 @@ public class XmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 		start.await();
 		try {
 			handler.createOrResolveExternalIdentity(newExternalCandidate(username, identity));
+			return true;
+		} catch (IllegalStateException expected) {
+			return false;
+		}
+	}
+
+	private static boolean tryLinkLocal(XmlPersistenceHandler handler, CountDownLatch ready, CountDownLatch start,
+			String userId, ExternalIdentityBinding binding) throws InterruptedException {
+		ready.countDown();
+		start.await();
+		try {
+			handler.linkLocalIdentity(userId, binding);
 			return true;
 		} catch (IllegalStateException expected) {
 			return false;

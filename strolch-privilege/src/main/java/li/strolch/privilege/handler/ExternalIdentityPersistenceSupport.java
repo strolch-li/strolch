@@ -37,7 +37,8 @@ final class ExternalIdentityPersistenceSupport {
 			throw new IllegalArgumentException("A new external identity must have an identity binding");
 		if (candidate.getUserId() != null || candidate.getUserState() != UserState.REMOTE
 				|| candidate.getPasswordCrypt() != null || !candidate.getRoles().isEmpty()
-				|| !candidate.getGroups().isEmpty() || identity.blocked() || identity.roleOverride() != null
+				|| !candidate.getGroups().isEmpty() || !candidate.getLocalIdentityBindings().isEmpty()
+				|| identity.blocked() || identity.roleOverride() != null
 				|| !identity.mappedGroups().isEmpty() || !identity.mappedRoles().isEmpty())
 			throw new IllegalArgumentException("A new external identity must be an unprivileged pending remote user");
 	}

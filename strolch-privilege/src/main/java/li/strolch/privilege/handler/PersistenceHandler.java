@@ -20,6 +20,8 @@ import li.strolch.privilege.model.Group;
 import li.strolch.privilege.model.Privilege;
 import li.strolch.privilege.model.Restrictable;
 import li.strolch.privilege.model.internal.ExternalIdentity;
+import li.strolch.privilege.model.internal.ExternalIdentityBinding;
+import li.strolch.privilege.model.internal.ExternalIdentityReservation;
 import li.strolch.privilege.model.internal.PersonalAccessToken;
 import li.strolch.privilege.model.internal.Role;
 import li.strolch.privilege.model.internal.User;
@@ -105,6 +107,41 @@ public interface PersistenceHandler {
 	 */
 	default User createOrResolveExternalIdentity(User candidate) {
 		throw new UnsupportedOperationException("External identity persistence is not supported by this backend");
+	}
+
+	/**
+	 * Finds a local or REMOTE user by the exact verified issuer and subject pair.
+	 */
+	default User getUserByIdentityBinding(ExternalIdentityBinding binding) {
+		throw new UnsupportedOperationException("External identity persistence is not supported by this backend");
+	}
+
+	/**
+	 * Returns the durable owner reservation for an exact issuer and subject pair, if one exists.
+	 */
+	default ExternalIdentityReservation getIdentityReservation(ExternalIdentityBinding binding) {
+		throw new UnsupportedOperationException("External identity persistence is not supported by this backend");
+	}
+
+	/**
+	 * Adds an exact verified identity binding to a local user and advances its authorization version.
+	 */
+	default User linkLocalIdentity(String userId, ExternalIdentityBinding binding) {
+		throw new UnsupportedOperationException("Local external identity linking is not supported by this backend");
+	}
+
+	/**
+	 * Removes an exact local identity binding while retaining its owner reservation as a revocation tombstone.
+	 */
+	default User unlinkLocalIdentity(String userId, ExternalIdentityBinding binding) {
+		throw new UnsupportedOperationException("Local external identity linking is not supported by this backend");
+	}
+
+	/**
+	 * Releases an inactive identity reservation. Callers must provide privileged authorization and audit the recovery.
+	 */
+	default void releaseIdentityReservation(ExternalIdentityBinding binding, String expectedOwnerUserId) {
+		throw new UnsupportedOperationException("External identity reservation recovery is not supported by this backend");
 	}
 
 	/**

@@ -75,6 +75,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 
 	private final Map<String, User> usersByUsername;
 	private final Map<String, User> usersById;
+	private final Map<ExternalIdentityBinding, String> identityReservations;
 	private final Map<String, Group> groups;
 	private final Map<String, Role> roles;
 	private final Map<String, PersonalAccessToken> tokens;
@@ -97,6 +98,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	private File modelRolesDir;
 	private File modelGroupsDir;
 	private File modelTokensDir;
+	private File identityReservationsFile;
 
 	private File stateUsersDir;
 	private File stateTokensDir;
@@ -115,6 +117,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		this.groups = new ConcurrentHashMap<>();
 		this.usersByUsername = new ConcurrentHashMap<>();
 		this.usersById = new ConcurrentHashMap<>();
+		this.identityReservations = new HashMap<>();
 		this.tokens = new ConcurrentHashMap<>();
 		this.locks = new ConcurrentHashMap<>();
 		this.monolithicStoreLocks = new ArrayList<>();
@@ -158,6 +161,117 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	}
 
 	@Override
+	public synchronized User getUserByIdentityBinding(ExternalIdentityBinding binding) {
+		assertExternalIdentityStoreOpen();
+		DBC.PRE.assertNotNull("binding must not be null", binding);
+		return findUserByIdentityBinding(binding);
+	}
+
+	@Override
+	public synchronized ExternalIdentityReservation getIdentityReservation(ExternalIdentityBinding binding) {
+		assertExternalIdentityStoreOpen();
+		DBC.PRE.assertNotNull("binding must not be null", binding);
+		String ownerUserId = this.identityReservations.get(binding);
+		return ownerUserId == null ? null : new ExternalIdentityReservation(binding, ownerUserId);
+	}
+
+	private User findUserByIdentityBinding(ExternalIdentityBinding binding) {
+		for (User user : this.usersById.values()) {
+			ExternalIdentity externalIdentity = user.getExternalIdentity();
+			if (externalIdentity != null && externalIdentity.issuer().equals(binding.issuer())
+					&& externalIdentity.subject().equals(binding.subject()))
+				return user;
+			if (user.getLocalIdentityBindings().contains(binding))
+				return user;
+		}
+		return null;
+	}
+
+	@Override
+	public synchronized User linkLocalIdentity(String userId, ExternalIdentityBinding binding) {
+		assertExternalIdentityStoreOpen();
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		DBC.PRE.assertNotNull("binding must not be null", binding);
+		User existing = this.usersById.get(userId);
+		if (existing == null)
+			throw new IllegalArgumentException("The local account does not exist");
+		if (existing.getUserState() == UserState.REMOTE || existing.getExternalIdentity() != null)
+			throw new IllegalStateException("A REMOTE user cannot own a local identity binding");
+		if (findUserByIdentityBinding(binding) != null)
+			throw new IllegalStateException("The external identity is already bound to a user");
+
+		String reservedOwner = this.identityReservations.get(binding);
+		if (reservedOwner != null && !reservedOwner.equals(userId))
+			throw new IllegalStateException("The external identity is reserved for another user");
+
+		Set<ExternalIdentityBinding> bindings = new HashSet<>(existing.getLocalIdentityBindings());
+		bindings.add(binding);
+		User updated = existing.withLocalIdentityBindings(bindings)
+				.withAuthorizationVersion(existing.getAuthorizationVersion() + 1);
+		try {
+			writeUserXml(updated);
+		} catch (Exception e) {
+			throw new PrivilegeException("Failed to persist local external identity binding", e);
+		}
+		this.usersByUsername.put(evaluateUsername(updated.getUsername()), updated);
+		this.usersById.put(userId, updated);
+		if (reservedOwner == null) {
+			this.identityReservations.put(binding, userId);
+			persistIdentityReservations();
+		}
+		return updated;
+	}
+
+	@Override
+	public synchronized User unlinkLocalIdentity(String userId, ExternalIdentityBinding binding) {
+		assertExternalIdentityStoreOpen();
+		DBC.PRE.assertNotEmpty("userId must not be empty", userId);
+		DBC.PRE.assertNotNull("binding must not be null", binding);
+		User existing = this.usersById.get(userId);
+		if (existing == null || !existing.getLocalIdentityBindings().contains(binding))
+			throw new IllegalArgumentException("The local identity binding does not belong to this user");
+		String reservedOwner = this.identityReservations.get(binding);
+		if (reservedOwner != null && !reservedOwner.equals(userId))
+			throw new IllegalStateException("The external identity reservation belongs to another user");
+		if (reservedOwner == null) {
+			this.identityReservations.put(binding, userId);
+			persistIdentityReservations();
+		}
+
+		Set<ExternalIdentityBinding> bindings = new HashSet<>(existing.getLocalIdentityBindings());
+		bindings.remove(binding);
+		User updated = existing.withLocalIdentityBindings(bindings)
+				.withAuthorizationVersion(existing.getAuthorizationVersion() + 1);
+		try {
+			writeUserXml(updated);
+		} catch (Exception e) {
+			throw new PrivilegeException("Failed to persist local external identity unlink", e);
+		}
+		this.usersByUsername.put(evaluateUsername(updated.getUsername()), updated);
+		this.usersById.put(userId, updated);
+		return updated;
+	}
+
+	@Override
+	public synchronized void releaseIdentityReservation(ExternalIdentityBinding binding, String expectedOwnerUserId) {
+		assertExternalIdentityStoreOpen();
+		DBC.PRE.assertNotNull("binding must not be null", binding);
+		DBC.PRE.assertNotEmpty("expectedOwnerUserId must not be empty", expectedOwnerUserId);
+		String ownerUserId = this.identityReservations.get(binding);
+		if (!expectedOwnerUserId.equals(ownerUserId))
+			throw new IllegalStateException("The external identity reservation owner does not match");
+		if (findUserByIdentityBinding(binding) != null)
+			throw new IllegalStateException("An active external identity binding cannot be released");
+		this.identityReservations.remove(binding);
+		try {
+			persistIdentityReservations();
+		} catch (RuntimeException e) {
+			this.identityReservations.put(binding, ownerUserId);
+			throw e;
+		}
+	}
+
+	@Override
 	public synchronized User createOrResolveExternalIdentity(User candidate) {
 		assertExternalIdentityStoreOpen();
 		DBC.PRE.assertNotNull("candidate must not be null", candidate);
@@ -165,14 +279,18 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		DBC.PRE.assertNotNull("candidate must have an external identity", identity);
 		ExternalIdentityPersistenceSupport.validateNewCandidate(candidate);
 
-		User existingIdentity = ExternalIdentityPersistenceSupport.findIdentity(this.usersById.values(), identity.issuer(),
-				identity.subject());
+		ExternalIdentityBinding binding = new ExternalIdentityBinding(identity.issuer(), identity.subject());
+		User existingIdentity = findUserByIdentityBinding(binding);
 		if (existingIdentity != null) {
+			if (existingIdentity.getExternalIdentity() == null)
+				throw new IllegalStateException("The external identity is linked to a local user");
 			if (existingIdentity.getUserState() != UserState.REMOTE
 					|| existingIdentity.getExternalIdentity().blocked())
 				throw new IllegalStateException("The external identity is disabled or blocked");
 			return existingIdentity;
 		}
+		if (this.identityReservations.containsKey(binding))
+			throw new IllegalStateException("The external identity is reserved and cannot be provisioned automatically");
 
 		String username = evaluateUsername(candidate.getUsername());
 		if (this.usersByUsername.containsKey(username))
@@ -186,6 +304,8 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		} catch (Exception e) {
 			throw new PrivilegeException("Failed to persist external identity", e);
 		}
+		this.identityReservations.put(binding, userId);
+		persistIdentityReservations();
 		this.usersByUsername.put(username, created);
 		this.usersById.put(userId, created);
 		return created;
@@ -329,6 +449,8 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		DBC.PRE.assertNotNull("user may not be null", user);
 		if (user.getExternalIdentity() != null)
 			throw new UnsupportedOperationException("External identities must use createOrResolveExternalIdentity");
+		if (!user.getLocalIdentityBindings().isEmpty())
+			throw new UnsupportedOperationException("Local external identity bindings must use linkLocalIdentity");
 		DBC.PRE.assertNotEmpty("userId must not be empty for user " + user.username(), user.userId());
 
 		String username = evaluateUsername(user.getUsername());
@@ -439,6 +561,8 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 	private void validateExternalIdentityUserUpdate(User currentUser, User updatedUser) {
 		if (!Objects.equals(currentUser.getExternalIdentity(), updatedUser.getExternalIdentity()))
 			throw new UnsupportedOperationException("External identity controls must use the dedicated update operation");
+		if (!Objects.equals(currentUser.getLocalIdentityBindings(), updatedUser.getLocalIdentityBindings()))
+			throw new UnsupportedOperationException("Local external identity bindings must use linkLocalIdentity or unlinkLocalIdentity");
 		if (updatedUser.getExternalIdentity() != null && !this.externalIdentitiesEnabled)
 			throw new IllegalArgumentException("External identities are not enabled for this store");
 		ExternalIdentityPersistenceSupport.validateEffectiveAccess(updatedUser);
@@ -456,6 +580,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 				|| !Objects.equals(u1.getGroups(), u2.getGroups())
 				|| !Objects.equals(u1.getProperties(), u2.getProperties())
 				|| !Objects.equals(u1.getExternalIdentity(), u2.getExternalIdentity())
+				|| !Objects.equals(u1.getLocalIdentityBindings(), u2.getLocalIdentityBindings())
 				|| u1.getAuthorizationVersion() != u2.getAuthorizationVersion()
 				|| u1.isPasswordChangeRequested() != u2.isPasswordChangeRequested();
 	}
@@ -757,6 +882,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		this.modelRolesDir = new File(modelDir, "roles");
 		this.modelGroupsDir = new File(modelDir, "groups");
 		this.modelTokensDir = new File(modelDir, "tokens");
+		this.identityReservationsFile = new File(modelDir, "identity-reservations.xml");
 
 		this.stateUsersDir = new File(stateDir, "users");
 		this.stateTokensDir = new File(stateDir, "tokens");
@@ -811,7 +937,7 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 				"Could not acquire the per-element XML store lock");
 
 		if (!this.externalIdentitiesEnabled) {
-			if (this.externalIdentityLockFile.exists())
+			if (this.externalIdentityLockFile.exists() || this.identityReservationsFile.exists())
 				throw new PrivilegeException("This per-element store is reserved for external identities; enable "
 						+ PARAM_EXTERNAL_IDENTITIES_ENABLED + " to use it");
 			return;
@@ -967,16 +1093,25 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		// USERS
 		Map<String, User> loadedUsersByUsername = new HashMap<>();
 		Map<String, User> loadedUsersById = new HashMap<>();
-		Set<List<String>> loadedIdentityBindings = new HashSet<>();
+		Map<ExternalIdentityBinding, String> loadedReservations = new HashMap<>();
+		Set<ExternalIdentityBinding> explicitReservations = new HashSet<>();
+		if (this.identityReservationsFile.isFile()) {
+			PrivilegeUsersSaxReader reader = new PrivilegeUsersSaxReader(this.caseInsensitiveUsername, this.verbose);
+			XmlHelper.parseDocument(this.identityReservationsFile, reader, this.verbose);
+			for (ExternalIdentityReservation reservation : reader.getIdentityReservations()) {
+				if (loadedReservations.putIfAbsent(reservation.binding(), reservation.ownerUserId()) != null)
+					throw new PrivilegeException("Duplicate external identity reservation in per-element store");
+				explicitReservations.add(reservation.binding());
+			}
+		}
+		Set<ExternalIdentityBinding> loadedIdentityBindings = new HashSet<>();
 		for (File file : listXmlFiles(this.modelUsersDir)) {
 			PrivilegeUsersSaxReader reader = new PrivilegeUsersSaxReader(this.caseInsensitiveUsername, this.verbose);
 			XmlHelper.parseDocument(file, reader, this.verbose);
 			for (User user : reader.getUsersByUsername().values()) {
 				ExternalIdentity externalIdentity = user.getExternalIdentity();
+				Set<ExternalIdentityBinding> userBindings = new HashSet<>(user.getLocalIdentityBindings());
 				if (externalIdentity != null) {
-					if (!this.externalIdentitiesEnabled)
-						throw new PrivilegeException(
-								"The store contains external identities but external identity mode is off");
 					User expectedAccess = ExternalIdentityPersistenceSupport.withEffectiveAccess(user, externalIdentity,
 							loadedGroups, loadedGroups::get, loadedRoles, loadedRoles::containsKey, false);
 					if (user.getUserState() != UserState.REMOTE || user.getPasswordCrypt() != null
@@ -984,8 +1119,20 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 							|| !expectedAccess.getRoles().equals(user.getRoles()))
 						throw new PrivilegeException("External identity user has inconsistent local access data: "
 								+ user.getUserId());
-					if (!loadedIdentityBindings.add(List.of(externalIdentity.issuer(), externalIdentity.subject())))
+					if (!userBindings.add(new ExternalIdentityBinding(externalIdentity.issuer(), externalIdentity.subject())))
+						throw new PrivilegeException("User contains duplicate external identity bindings");
+				}
+				if (!userBindings.isEmpty() && !this.externalIdentitiesEnabled)
+					throw new PrivilegeException(
+							"The store contains external identity bindings but external identity mode is off");
+				if (!user.getLocalIdentityBindings().isEmpty() && user.getUserState() == UserState.REMOTE)
+					throw new PrivilegeException("A REMOTE user cannot own local external identity bindings");
+				for (ExternalIdentityBinding binding : userBindings) {
+					if (!loadedIdentityBindings.add(binding))
 						throw new PrivilegeException("Duplicate external issuer/subject binding in per-element store");
+					String ownerUserId = loadedReservations.putIfAbsent(binding, user.getUserId());
+					if (ownerUserId != null && !ownerUserId.equals(user.getUserId()))
+						throw new PrivilegeException("External identity reservation owner conflicts with active binding");
 				}
 				String username = evaluateUsername(user.getUsername());
 				if (loadedUsersByUsername.containsKey(username))
@@ -998,6 +1145,10 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 				loadedUsersById.put(user.getUserId(), user);
 			}
 		}
+		if (!this.externalIdentitiesEnabled && !loadedReservations.isEmpty())
+			throw new PrivilegeException(
+					"The store contains external identity reservations but external identity mode is off");
+		boolean reservationsChanged = loadedReservations.size() != explicitReservations.size();
 
 		// STATE HYDRATION - USERS
 		for (Map.Entry<String, User> entry : loadedUsersById.entrySet()) {
@@ -1037,6 +1188,10 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 
 		this.usersById.clear();
 		this.usersById.putAll(loadedUsersById);
+		this.identityReservations.clear();
+		this.identityReservations.putAll(loadedReservations);
+		if (reservationsChanged && !loadedReservations.isEmpty())
+			persistIdentityReservations();
 
 		logger.info("Read {} Users, {} Groups, {} Roles, {} Tokens", this.usersByUsername.size(), this.groups.size(),
 				this.roles.size(), this.tokens.size());
@@ -1455,6 +1610,17 @@ public class PerElementXmlPersistenceHandler implements PersistenceHandler {
 		File targetFile = new File(this.modelUsersDir, FileHelper.toSafeFilename(user.getUserId()) + ".xml");
 		User staticUser = user.withHistory(UserHistory.EMPTY);
 		writePersistedFile(targetFile, tmpFile -> new PrivilegeUsersSaxWriter(List.of(staticUser), tmpFile).write());
+	}
+
+	private void persistIdentityReservations() {
+		List<ExternalIdentityReservation> reservations = this.identityReservations.entrySet().stream()
+				.map(entry -> new ExternalIdentityReservation(entry.getKey(), entry.getValue())).toList();
+		try {
+			writePersistedFile(this.identityReservationsFile,
+					tmpFile -> new PrivilegeUsersSaxWriter(List.of(), reservations, tmpFile).write());
+		} catch (Exception e) {
+			throw new PrivilegeException("Failed to persist external identity reservations", e);
+		}
 	}
 
 	private void writeTokenXml(PersonalAccessToken token) throws Exception {

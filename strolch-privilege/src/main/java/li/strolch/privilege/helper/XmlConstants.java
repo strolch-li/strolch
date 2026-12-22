@@ -47,6 +47,9 @@ public class XmlConstants {
 	public static final String SESSION_DATA = "SessionData";
 	public static final String USER = "User";
 	public static final String EXTERNAL_IDENTITY = "ExternalIdentity";
+	public static final String LOCAL_IDENTITY_BINDING = "LocalIdentityBinding";
+	public static final String IDENTITY_RESERVATIONS = "IdentityReservations";
+	public static final String IDENTITY_RESERVATION = "IdentityReservation";
 	public static final String MANUAL_ROLE = "ManualRole";
 	public static final String MAPPED_GROUP = "MappedGroup";
 	public static final String MAPPED_ROLE = "MappedRole";
@@ -83,6 +86,7 @@ public class XmlConstants {
 	public static final String ATTR_MAPPED_GROUPS_PRESENT = "mappedGroupsPresent";
 	public static final String ATTR_MAPPED_ROLES_PRESENT = "mappedRolesPresent";
 	public static final String ATTR_AUTHORIZATION_VERSION = "authorizationVersion";
+	public static final String ATTR_OWNER_USER_ID = "ownerUserId";
 	public static final String ATTR_SESSION_ID = "sessionId";
 	public static final String ATTR_USAGE = "usage";
 	public static final String ATTR_USERNAME = "username";

@@ -709,6 +709,168 @@ public class DefaultPrivilegeHandler implements PrivilegeHandler {
 	}
 
 	@Override
+	public void reauthenticateLocalAccount(Certificate certificate, char[] password) throws PrivilegeException {
+		try {
+			DBC.PRE.assertNotNull("certificate must not be null", certificate);
+			DBC.PRE.assertNotNull("password must not be null", password);
+			executeForLocalAccount(certificate, user -> {
+				User checked = checkCredentialsAndUserState(user.getUsername(), password);
+				if (!user.getUserId().equals(checked.getUserId()))
+					throw new AccessDeniedException("Local account changed during reauthentication");
+				return null;
+			});
+		} finally {
+			if (password != null)
+				clearPassword(password);
+		}
+	}
+
+	@Override
+	public List<ExternalIdentityBinding> getLocalIdentityBindings(Certificate certificate) throws PrivilegeException {
+		return executeForLocalAccount(certificate, user -> user.getLocalIdentityBindings()
+				.stream()
+				.sorted(Comparator.comparing(ExternalIdentityBinding::issuer)
+						.thenComparing(ExternalIdentityBinding::subject))
+				.toList());
+	}
+
+	@Override
+	public User linkLocalIdentity(Certificate certificate, ExternalIdentityBinding binding) throws PrivilegeException {
+		DBC.PRE.assertNotNull("binding must not be null", binding);
+		return executeForLocalAccount(certificate, user -> {
+			User linked = this.persistenceHandler.linkLocalIdentity(user.getUserId(), binding);
+			invalidateSessionsForUserId(user.getUserId());
+			persistSessionsImmediately();
+			persistModelIfAutoPersistEnabled();
+			return linked;
+		});
+	}
+
+	@Override
+	public User unlinkLocalIdentity(Certificate certificate, ExternalIdentityBinding binding, char[] password)
+			throws PrivilegeException {
+		try {
+			DBC.PRE.assertNotNull("binding must not be null", binding);
+			DBC.PRE.assertNotNull("password must not be null", password);
+			return executeForLocalAccount(certificate, user -> {
+				User checked = checkCredentialsAndUserState(user.getUsername(), password);
+				if (!user.getUserId().equals(checked.getUserId()))
+					throw new AccessDeniedException("Local account changed during reauthentication");
+				User unlinked = this.persistenceHandler.unlinkLocalIdentity(user.getUserId(), binding);
+				invalidateSessionsForUserId(user.getUserId());
+				persistSessionsImmediately();
+				persistModelIfAutoPersistEnabled();
+				return unlinked;
+			});
+		} finally {
+			if (password != null)
+				clearPassword(password);
+		}
+	}
+
+	@Override
+	public String releaseLocalIdentityReservation(Certificate certificate, ExternalIdentityBinding binding)
+			throws PrivilegeException {
+		DBC.PRE.assertNotNull("certificate must not be null", certificate);
+		DBC.PRE.assertNotNull("binding must not be null", binding);
+		PrivilegeContext initialContext = validate(certificate);
+		String actorUsername = initialContext.getUsername();
+		return this.lockingHandler.lockedExecuteWithResult(actorUsername, () -> {
+			PrivilegeContext privilegeContext = validate(certificate);
+			privilegeContext.assertHasPrivilege(PRIVILEGE_MODIFY_USER);
+			ExternalIdentityReservation reservation = this.persistenceHandler.getIdentityReservation(binding);
+			if (reservation == null)
+				throw new IllegalArgumentException("The external identity reservation does not exist");
+			User owner = this.persistenceHandler.getUserById(reservation.ownerUserId());
+			if (owner != null)
+				privilegeContext.validateAction(new SimpleRestrictable(PRIVILEGE_MODIFY_USER, new Tuple(owner, null)));
+			this.persistenceHandler.releaseIdentityReservation(binding, reservation.ownerUserId());
+			persistModelIfAutoPersistEnabled();
+			return reservation.ownerUserId();
+		});
+	}
+
+	private <T> T executeForLocalAccount(Certificate certificate, java.util.function.Function<User, T> action) {
+		DBC.PRE.assertNotNull("certificate must not be null", certificate);
+		DBC.PRE.assertNotNull("action must not be null", action);
+		PrivilegeContext initialContext = validate(certificate);
+		User initialUser = this.persistenceHandler.getUserById(certificate.getUserId());
+		if (initialUser == null)
+			throw new AccessDeniedException("The local account no longer exists");
+		String username = initialContext.getUsername();
+		return this.lockingHandler.lockedExecuteWithResult(username, () -> {
+			PrivilegeContext currentContext = validate(certificate);
+			User currentUser = this.persistenceHandler.getUserById(certificate.getUserId());
+			if (!username.equals(currentContext.getUsername()))
+				throw new AccessDeniedException("The local account changed during the operation");
+			assertSelfServiceLocalUser(certificate, currentUser);
+			return action.apply(currentUser);
+		});
+	}
+
+	private static void assertSelfServiceLocalUser(Certificate certificate, User user) {
+		if (user == null || !Objects.equals(user.getUserId(), certificate.getUserId())
+				|| !Objects.equals(user.getUsername(), certificate.getUsername())
+				|| user.getUserState() != UserState.ENABLED || user.getExternalIdentity() != null
+				|| user.getUserState() == UserState.REMOTE)
+			throw new AccessDeniedException("Self-service identity operations require the enabled local account");
+	}
+
+	@Override
+	public Certificate authenticateLinkedIdentity(ExternalIdentityBinding binding, String source, boolean keepAlive)
+			throws PrivilegeException {
+		DBC.PRE.assertNotNull("binding must not be null", binding);
+		DBC.PRE.assertNotEmpty("source must not be empty", source);
+		User user = this.persistenceHandler.getUserByIdentityBinding(binding);
+		if (user == null || user.getExternalIdentity() != null || user.getUserState() == UserState.REMOTE
+				|| !user.getLocalIdentityBindings().contains(binding))
+			throw new AccessDeniedException("The linked local identity is not available");
+		String userId = user.getUserId();
+		String username = user.getUsername();
+		return this.lockingHandler.lockedExecuteWithResult(username,
+				() -> internalAuthenticateLinkedIdentity(userId, binding, source, keepAlive, username));
+	}
+
+	private Certificate internalAuthenticateLinkedIdentity(String userId, ExternalIdentityBinding binding, String source,
+			boolean keepAlive, String expectedUsername) {
+		User user = this.persistenceHandler.getUserByIdentityBinding(binding);
+		if (user == null || !userId.equals(user.getUserId()) || !expectedUsername.equals(user.getUsername())
+				|| user.getUserState() != UserState.ENABLED || user.getExternalIdentity() != null
+				|| !user.getLocalIdentityBindings().contains(binding))
+			throw new AccessDeniedException("The linked local identity is not available");
+		if (streamAllRolesForUser(this.persistenceHandler, user).findAny().isEmpty())
+			throw new AccessDeniedException("The local account does not have any roles or groups defined");
+
+		ZonedDateTime now = ZonedDateTime.now();
+		UserHistory history = user.getHistory().withLastLogin(now);
+		if (history.isFirstLoginEmpty())
+			history = history.withFirstLogin(now);
+		if (!this.persistenceHandler.updateUserState(user.withHistory(history)))
+			throw new AccessDeniedException("The linked local account changed during authentication");
+		persistModelIfAutoPersistEnabled();
+
+		Certificate certificate;
+		synchronized (this.sessionRegistrationLock) {
+			User current = this.persistenceHandler.getUserById(userId);
+			if (current == null || current.getAuthorizationVersion() != user.getAuthorizationVersion()
+					|| current.getUserState() != UserState.ENABLED || current.getExternalIdentity() != null
+					|| !current.getLocalIdentityBindings().contains(binding)
+					|| !expectedUsername.equals(current.getUsername()))
+				throw new AccessDeniedException("The linked local account changed during authentication");
+			if (streamAllRolesForUser(this.persistenceHandler, current).findAny().isEmpty())
+				throw new AccessDeniedException("The local account does not have any roles or groups defined");
+			certificate = buildPrivilegeContext(Usage.ANY, current, source, ZonedDateTime.now(), keepAlive)
+					.getCertificate();
+			if (this.persistSessions) {
+				this.persistenceHandler.addSession(certificate);
+				persistSessionsAsync();
+			}
+		}
+		logger.info("Local user {} authenticated through a linked identity", certificate.getUsername());
+		return certificate;
+	}
+
+	@Override
 	public User updateExternalIdentity(String userId, ExternalIdentity externalIdentity) {
 		User existing = this.persistenceHandler.getUserById(userId);
 		if (existing == null)

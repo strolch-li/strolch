@@ -565,6 +565,223 @@ public class PerElementXmlPersistenceHandlerTest extends AbstractPrivilegeTest {
 	}
 
 	@Test
+	public void shouldPersistLocalIdentityBindingsAndRevocationReservations() throws Exception {
+		String target = "PerElementLocalIdentityBindingsTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, String> params = perElementParameters(basePath, true, true);
+		ExternalIdentityBinding first = new ExternalIdentityBinding("https://idp.example", "Subject");
+		ExternalIdentityBinding caseVariant = new ExternalIdentityBinding("https://idp.example", "subject");
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		String localUserId;
+		try {
+			handler.initialize(params);
+			User local = handler.getUser("admin");
+			localUserId = local.getUserId();
+			long authorizationVersion = local.getAuthorizationVersion();
+			Set<String> localRoles = local.getRoles();
+			Set<String> localGroups = local.getGroups();
+
+			User linked = handler.linkLocalIdentity(localUserId, first);
+			linked = handler.linkLocalIdentity(localUserId, caseVariant);
+			assertEquals(Set.of(first, caseVariant), linked.getLocalIdentityBindings());
+			assertEquals(authorizationVersion + 2, linked.getAuthorizationVersion());
+			assertEquals(localRoles, linked.getRoles());
+			assertEquals(localGroups, linked.getGroups());
+			assertSame(linked, handler.getUserByIdentityBinding(first));
+			assertThrows(IllegalStateException.class, () -> handler.createOrResolveExternalIdentity(
+					externalUser("linked-remote", new ExternalIdentity(first.issuer(), first.subject(), false, null))));
+
+			handler.unlinkLocalIdentity(localUserId, first);
+			assertNull(handler.getUserByIdentityBinding(first));
+			assertEquals(localUserId, handler.getIdentityReservation(first).ownerUserId());
+		} finally {
+			handler.close();
+		}
+
+		PerElementXmlPersistenceHandler restarted = new PerElementXmlPersistenceHandler();
+		try {
+			restarted.initialize(params);
+			User local = restarted.getUserById(localUserId);
+			assertEquals(Set.of(caseVariant), local.getLocalIdentityBindings());
+			assertEquals(localUserId, restarted.getIdentityReservation(first).ownerUserId());
+			assertThrows(IllegalStateException.class, () -> restarted.createOrResolveExternalIdentity(
+					externalUser("reserved-remote", new ExternalIdentity(first.issuer(), first.subject(), false, null))));
+
+			restarted.linkLocalIdentity(localUserId, first);
+			restarted.unlinkLocalIdentity(localUserId, first);
+			restarted.releaseIdentityReservation(first, localUserId);
+			assertNull(restarted.getIdentityReservation(first));
+
+			User remote = restarted.createOrResolveExternalIdentity(
+					externalUser("released-remote", new ExternalIdentity(first.issuer(), first.subject(), false, null)));
+			restarted.removeUserById(remote.getUserId());
+		} finally {
+			restarted.close();
+		}
+
+		PerElementXmlPersistenceHandler afterDelete = new PerElementXmlPersistenceHandler();
+		try {
+			afterDelete.initialize(params);
+			assertNull(afterDelete.getUserByIdentityBinding(first));
+			assertNotNull(afterDelete.getIdentityReservation(first),
+					"Deleting a user must not implicitly release its identity reservation");
+			assertThrows(IllegalStateException.class, () -> afterDelete.createOrResolveExternalIdentity(
+					externalUser("deleted-owner-remote", new ExternalIdentity(first.issuer(), first.subject(), false, null))));
+		} finally {
+			afterDelete.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldFailClosedWhenLocalIdentityReservationWriteFails() throws Exception {
+		String target = "PerElementLocalIdentityStorageFailureTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		try {
+			handler.initialize(perElementParameters(basePath, true, true));
+			Path reservations = basePath.toPath().resolve("model/identity-reservations.xml");
+			Files.createDirectory(reservations);
+			User local = handler.getUser("admin");
+			assertThrows(PrivilegeException.class,
+					() -> handler.linkLocalIdentity(local.getUserId(), new ExternalIdentityBinding(
+							"https://idp.example", "storage-failure")));
+			assertThrows(IllegalStateException.class, () -> handler.getUserById(local.getUserId()),
+					"A failed durable reservation write must fail the store closed");
+		} finally {
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldSerializeConcurrentLocalIdentityClaims() throws Exception {
+		String target = "PerElementConcurrentLocalIdentityClaimsTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		CountDownLatch ready = new CountDownLatch(2);
+		CountDownLatch start = new CountDownLatch(1);
+		try {
+			handler.initialize(perElementParameters(new File("target/" + target), true, true));
+			User secondOwner = localUser("binding-owner-2", "binding-owner-2");
+			handler.addUser(secondOwner);
+			String firstOwnerId = handler.getUser("admin").getUserId();
+			ExternalIdentityBinding binding = new ExternalIdentityBinding("https://idp.example", "concurrent-subject");
+			Future<Boolean> first = executor.submit(() -> {
+				ready.countDown();
+				start.await();
+				try {
+					handler.linkLocalIdentity(firstOwnerId, binding);
+					return true;
+				} catch (IllegalStateException expected) {
+					return false;
+				}
+			});
+			Future<Boolean> second = executor.submit(() -> {
+				ready.countDown();
+				start.await();
+				try {
+					handler.linkLocalIdentity(secondOwner.getUserId(), binding);
+					return true;
+				} catch (IllegalStateException expected) {
+					return false;
+				}
+			});
+			assertTrue(ready.await(10, TimeUnit.SECONDS), "Both local account owners must be ready");
+			start.countDown();
+			assertNotEquals(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS),
+					"Exactly one local account must claim the verified pair");
+			User owner = handler.getUserByIdentityBinding(binding);
+			assertNotNull(owner);
+			assertTrue(Set.of(firstOwnerId, secondOwner.getUserId()).contains(owner.getUserId()));
+		} finally {
+			start.countDown();
+			executor.shutdownNow();
+			assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS), "Local identity claimants must terminate");
+			handler.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldRejectDuplicateLocalIdentityBindingsOnLoad() throws Exception {
+		String target = "PerElementDuplicateLocalIdentityBindingTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, String> params = perElementParameters(basePath, true, true);
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		String userId;
+		try {
+			handler.initialize(params);
+			User local = handler.getUser("admin");
+			userId = local.getUserId();
+			handler.linkLocalIdentity(userId, new ExternalIdentityBinding("https://idp.example", "duplicate"));
+		} finally {
+			handler.close();
+		}
+
+		Path userFile = basePath.toPath().resolve("model/users/" + FileHelper.toSafeFilename(userId) + ".xml");
+		String xml = Files.readString(userFile);
+		int entryStart = xml.indexOf("<" + LOCAL_IDENTITY_BINDING);
+		assertTrue(entryStart >= 0, "A local binding must be serialized");
+		int entryEnd = xml.indexOf("/>", entryStart) + 2;
+		assertTrue(entryEnd > entryStart, "The local binding must be an empty XML element");
+		String entry = xml.substring(entryStart, entryEnd);
+		Files.writeString(userFile, xml.substring(0, entryStart) + entry + entry + xml.substring(entryEnd));
+
+		PerElementXmlPersistenceHandler invalid = new PerElementXmlPersistenceHandler();
+		try {
+			assertThrows(RuntimeException.class, () -> invalid.initialize(params));
+		} finally {
+			invalid.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
+	public void shouldMigrateLegacyRemoteIdentityIntoReservationRegistry() throws Exception {
+		String target = "PerElementLegacyRemoteReservationTest";
+		removeConfigs(target);
+		prepareConfigs(target, "PrivilegeConfigPerElement.xml", "PrivilegeUsers.xml", "PrivilegeGroups.xml",
+				"PrivilegeRoles.xml");
+		File basePath = new File("target/" + target);
+		Map<String, String> params = perElementParameters(basePath, true, true);
+		ExternalIdentityBinding binding = new ExternalIdentityBinding("https://idp.example", "legacy-remote");
+		PerElementXmlPersistenceHandler handler = new PerElementXmlPersistenceHandler();
+		String remoteUserId;
+		try {
+			handler.initialize(params);
+			User remote = handler.createOrResolveExternalIdentity(
+					externalUser("legacy-remote", new ExternalIdentity(binding.issuer(), binding.subject(), false, null)));
+			remoteUserId = remote.getUserId();
+		} finally {
+			handler.close();
+		}
+		Files.delete(basePath.toPath().resolve("model/identity-reservations.xml"));
+
+		PerElementXmlPersistenceHandler migrated = new PerElementXmlPersistenceHandler();
+		try {
+			migrated.initialize(params);
+			assertEquals(remoteUserId, migrated.getIdentityReservation(binding).ownerUserId());
+			assertEquals(remoteUserId, migrated.getUserByIdentityBinding(binding).getUserId());
+		} finally {
+			migrated.close();
+			removeConfigs(target);
+		}
+	}
+
+	@Test
 	public void shouldValidateUnchangedExternalIdentityRoles() throws Exception {
 		String target = "PerElementExternalIdentityRoleValidationTest";
 		removeConfigs(target);

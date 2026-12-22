@@ -18,6 +18,8 @@ package li.strolch.privilege.xml;
 import javanet.staxutils.IndentingXMLStreamWriter;
 import li.strolch.privilege.model.internal.PasswordCrypt;
 import li.strolch.privilege.model.internal.ExternalIdentity;
+import li.strolch.privilege.model.internal.ExternalIdentityBinding;
+import li.strolch.privilege.model.internal.ExternalIdentityReservation;
 import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.model.internal.UserHistory;
 import li.strolch.utils.iso8601.ISO8601;
@@ -43,10 +45,17 @@ import static li.strolch.utils.helper.StringHelper.toHexString;
 public class PrivilegeUsersSaxWriter {
 
 	private final List<User> users;
+	private final List<ExternalIdentityReservation> identityReservations;
 	private final File modelFile;
 
 	public PrivilegeUsersSaxWriter(List<User> users, File modelFile) {
+		this(users, List.of(), modelFile);
+	}
+
+	public PrivilegeUsersSaxWriter(List<User> users, List<ExternalIdentityReservation> identityReservations,
+			File modelFile) {
 		this.users = users;
+		this.identityReservations = List.copyOf(identityReservations);
 		this.modelFile = modelFile;
 	}
 
@@ -88,6 +97,12 @@ public class PrivilegeUsersSaxWriter {
 					for (String role : externalIdentity.mappedRoles())
 						writeStringElement(xmlWriter, MAPPED_ROLE, role);
 					xmlWriter.writeEndElement();
+				}
+
+				for (ExternalIdentityBinding binding : user.getLocalIdentityBindings()) {
+					xmlWriter.writeEmptyElement(LOCAL_IDENTITY_BINDING);
+					xmlWriter.writeAttribute(ATTR_ISSUER, binding.issuer());
+					xmlWriter.writeAttribute(ATTR_SUBJECT, binding.subject());
 				}
 
 				// add first name element
@@ -144,6 +159,17 @@ public class PrivilegeUsersSaxWriter {
 					xmlWriter.writeEndElement();
 				}
 
+				xmlWriter.writeEndElement();
+			}
+
+			if (!this.identityReservations.isEmpty()) {
+				xmlWriter.writeStartElement(IDENTITY_RESERVATIONS);
+				for (ExternalIdentityReservation reservation : this.identityReservations) {
+					xmlWriter.writeEmptyElement(IDENTITY_RESERVATION);
+					xmlWriter.writeAttribute(ATTR_ISSUER, reservation.binding().issuer());
+					xmlWriter.writeAttribute(ATTR_SUBJECT, reservation.binding().subject());
+					xmlWriter.writeAttribute(ATTR_OWNER_USER_ID, reservation.ownerUserId());
+				}
 				xmlWriter.writeEndElement();
 			}
 

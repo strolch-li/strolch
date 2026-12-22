@@ -17,6 +17,8 @@ package li.strolch.privilege.xml;
 
 import li.strolch.privilege.model.UserState;
 import li.strolch.privilege.model.internal.ExternalIdentity;
+import li.strolch.privilege.model.internal.ExternalIdentityBinding;
+import li.strolch.privilege.model.internal.ExternalIdentityReservation;
 import li.strolch.privilege.model.internal.PasswordCrypt;
 import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.model.internal.UserHistory;
@@ -42,6 +44,7 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 
 	private final Map<String, User> usersByUsername;
 	private final Map<String, User> usersById;
+	private final List<ExternalIdentityReservation> identityReservations;
 	private final boolean caseInsensitiveUsername;
 	private final boolean verbose;
 
@@ -50,6 +53,7 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 		this.verbose = verbose;
 		this.usersByUsername = new HashMap<>();
 		this.usersById = new HashMap<>();
+		this.identityReservations = new ArrayList<>();
 	}
 
 	/**
@@ -57,6 +61,10 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 	 */
 	public Map<String, User> getUsersByUsername() {
 		return this.usersByUsername;
+	}
+
+	public List<ExternalIdentityReservation> getIdentityReservations() {
+		return List.copyOf(this.identityReservations);
 	}
 
 	@Override
@@ -69,7 +77,19 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 			if (this.buildersStack.stream().anyMatch(e -> e.getClass().equals(PropertyParser.class)))
 				throw new IllegalArgumentException("Previous Properties not closed!");
 			this.buildersStack.push(new PropertyParser());
+		} else if (qName.equals(IDENTITY_RESERVATIONS)) {
+			if (!this.buildersStack.isEmpty())
+				throw new IllegalArgumentException("Identity reservations must be a top-level collection");
+			if (this.buildersStack.stream().anyMatch(e -> e.getClass().equals(IdentityReservationsParser.class)))
+				throw new IllegalArgumentException("Previous identity reservations not closed!");
+			this.buildersStack.push(new IdentityReservationsParser());
 		}
+		if (qName.equals(LOCAL_IDENTITY_BINDING)
+				&& (this.buildersStack.isEmpty() || !(this.buildersStack.peek() instanceof UserParser)))
+			throw new IllegalArgumentException("Local identity bindings must be inside a user");
+		if (qName.equals(IDENTITY_RESERVATION)
+				&& (this.buildersStack.isEmpty() || !(this.buildersStack.peek() instanceof IdentityReservationsParser)))
+			throw new IllegalArgumentException("Identity reservations must be inside the reservation collection");
 
 		if (!this.buildersStack.isEmpty())
 			this.buildersStack.peek().startElement(uri, localName, qName, attributes);
@@ -91,6 +111,8 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 		if (qName.equals(USER)) {
 			elementParser = this.buildersStack.pop();
 		} else if (qName.equals(PROPERTIES)) {
+			elementParser = this.buildersStack.pop();
+		} else if (qName.equals(IDENTITY_RESERVATIONS)) {
 			elementParser = this.buildersStack.pop();
 		}
 
@@ -144,6 +166,7 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 		final Set<String> externalMappedGroups;
 		boolean externalMappedRolesPresent;
 		final Set<String> externalMappedRoles;
+		final Set<ExternalIdentityBinding> localIdentityBindings;
 		long authorizationVersion;
 
 		public UserParser() {
@@ -152,6 +175,7 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 			this.externalRoleOverride = new HashSet<>();
 			this.externalMappedGroups = new HashSet<>();
 			this.externalMappedRoles = new HashSet<>();
+			this.localIdentityBindings = new HashSet<>();
 		}
 
 		@Override
@@ -178,6 +202,11 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 						attributes.getValue(ATTR_MAPPED_GROUPS_PRESENT));
 				this.externalMappedRolesPresent = Boolean.parseBoolean(
 						attributes.getValue(ATTR_MAPPED_ROLES_PRESENT));
+			} else if (qName.equals(LOCAL_IDENTITY_BINDING)) {
+				ExternalIdentityBinding binding = new ExternalIdentityBinding(attributes.getValue(ATTR_ISSUER),
+						attributes.getValue(ATTR_SUBJECT));
+				if (!this.localIdentityBindings.add(binding))
+					throw new IllegalArgumentException("Duplicate local identity binding");
 			} else if (qName.equals(HISTORY)) {
 				this.history = UserHistory.EMPTY;
 			}
@@ -206,6 +235,8 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 				case MANUAL_ROLE -> this.externalRoleOverride.add(getText());
 				case MAPPED_GROUP -> this.externalMappedGroups.add(getText());
 				case MAPPED_ROLE -> this.externalMappedRoles.add(getText());
+				case LOCAL_IDENTITY_BINDING -> {
+				}
 				case EXTERNAL_IDENTITY -> {
 					if (this.externalIssuer == null || this.externalSubject == null)
 						throw new IllegalArgumentException("External identity must contain an issuer and subject");
@@ -227,7 +258,8 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 
 					User user = new User(this.userId, this.username, this.passwordCrypt, this.firstName, this.lastname,
 							this.userState, this.groups, this.userRoles, this.locale, this.parameters,
-							this.passwordChangeRequested, this.history, externalIdentity, this.authorizationVersion);
+							this.passwordChangeRequested, this.history, externalIdentity, this.authorizationVersion,
+							this.localIdentityBindings);
 
 					if (verbose)
 						logger.info("New User: {}", user);
@@ -257,6 +289,21 @@ public class PrivilegeUsersSaxReader extends DefaultHandler {
 		public void notifyChild(ElementParser child) {
 			if (child instanceof PropertyParser) {
 				this.parameters = ((PropertyParser) child).parameterMap;
+			}
+		}
+	}
+
+	private class IdentityReservationsParser extends ElementParserAdapter {
+
+		@Override
+		public void startElement(String uri, String localName, String qName, Attributes attributes) {
+			if (qName.equals(IDENTITY_RESERVATION)) {
+				ExternalIdentityBinding binding = new ExternalIdentityBinding(attributes.getValue(ATTR_ISSUER),
+						attributes.getValue(ATTR_SUBJECT));
+				identityReservations.add(new ExternalIdentityReservation(binding,
+						attributes.getValue(ATTR_OWNER_USER_ID)));
+			} else if (!qName.equals(IDENTITY_RESERVATIONS)) {
+				throw new IllegalArgumentException("Unhandled identity reservation tag " + qName);
 			}
 		}
 	}

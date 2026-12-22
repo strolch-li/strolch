@@ -21,6 +21,7 @@ import li.strolch.privilege.base.PasswordStrengthException;
 import li.strolch.privilege.base.PrivilegeException;
 import li.strolch.privilege.model.*;
 import li.strolch.privilege.model.internal.ExternalIdentity;
+import li.strolch.privilege.model.internal.ExternalIdentityBinding;
 import li.strolch.privilege.model.internal.Role;
 import li.strolch.privilege.model.internal.User;
 import li.strolch.privilege.policy.PrivilegePolicy;
@@ -714,6 +715,55 @@ public interface PrivilegeHandler {
 	 */
 	default User registerExternalIdentity(User candidate) {
 		throw new UnsupportedOperationException("External identity registration is not supported");
+	}
+
+	/**
+	 * Reauthenticates the local account represented by the certificate without creating another session. The password
+	 * array is cleared before this method returns.
+	 */
+	default void reauthenticateLocalAccount(Certificate certificate, char[] password) throws PrivilegeException {
+		throw new UnsupportedOperationException("Local account reauthentication is not supported");
+	}
+
+	/**
+	 * Returns the exact external identity bindings owned by the local account represented by the certificate.
+	 */
+	default List<ExternalIdentityBinding> getLocalIdentityBindings(Certificate certificate) throws PrivilegeException {
+		throw new UnsupportedOperationException("Local external identity linking is not supported");
+	}
+
+	/**
+	 * Links an identity that has already been verified by the trusted server-side provider flow to the account
+	 * represented by the certificate. Callers must never accept the binding directly from an untrusted browser request.
+	 */
+	default User linkLocalIdentity(Certificate certificate, ExternalIdentityBinding binding) throws PrivilegeException {
+		throw new UnsupportedOperationException("Local external identity linking is not supported");
+	}
+
+	/**
+	 * Unlinks one of the local account's identities after fresh local-password confirmation.
+	 */
+	default User unlinkLocalIdentity(Certificate certificate, ExternalIdentityBinding binding, char[] password)
+			throws PrivilegeException {
+		throw new UnsupportedOperationException("Local external identity unlinking is not supported");
+	}
+
+	/**
+	 * Releases an inactive identity reservation after validating the actor's user-modification privilege. Implementations
+	 * must audit this recovery operation.
+	 */
+	default String releaseLocalIdentityReservation(Certificate certificate, ExternalIdentityBinding binding)
+			throws PrivilegeException {
+		throw new UnsupportedOperationException("External identity reservation recovery is not supported");
+	}
+
+	/**
+	 * Authenticates a currently linked local account by the exact verified issuer and subject pair, using the account's
+	 * current local state and privileges rather than provider-mapped grants.
+	 */
+	default Certificate authenticateLinkedIdentity(ExternalIdentityBinding binding, String source, boolean keepAlive)
+			throws PrivilegeException {
+		throw new UnsupportedOperationException("Linked external identity authentication is not supported");
 	}
 
 	/**

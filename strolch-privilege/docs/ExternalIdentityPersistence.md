@@ -37,6 +37,55 @@ otherwise → the mapped roles supplied by the application at the latest `authen
 effective role must exist. Identities without effective roles raise `ExternalIdentityPendingException` and receive no
 certificate. Strolch does not map provider claims to roles; that policy belongs to the application.
 
+## Self-service local-account linking
+
+Local linking is distinct from REMOTE provisioning. A local `User` retains its existing `ExternalIdentity` field for
+REMOTE behavior and stores zero or more immutable `LocalIdentityBinding` elements for exact verified `(issuer, subject)`
+pairs. Neither component is normalized or matched against username, email, display name, or other claims. Local bindings
+do not change the user's password, state, groups, roles, or history. All local bindings, REMOTE identities, and retained
+revocation reservations share one exact, case-sensitive uniqueness namespace; duplicate or contradictory records on
+load fail closed.
+
+The monolithic `XmlPersistenceHandler` writes local bindings, authorization version, REMOTE identities, and
+`IdentityReservations` in one users XML replacement. `PerElementXmlPersistenceHandler` writes local bindings and the
+incremented authorization version together in the owning user XML file, and stores the reservation index in
+`model/identity-reservations.xml`. The per-element link commit point is the user-file replacement; the reservation
+index is updated immediately afterward and is rebuilt from active REMOTE/local bindings on startup if entries are
+missing. A failure writing that index marks the store unavailable. Unlink writes/retains the owner reservation before
+removing the local binding, so a crash cannot make the identity available for automatic REMOTE provisioning. Keep both
+the user and reservation files inside the single-writer boundary.
+
+Legacy stores without a reservation collection are migrated on load: existing REMOTE identities receive reservations,
+and active local bindings receive owner reservations. Older XML remains readable when no local bindings are present.
+Enabling this feature requires the supported external-identity mode and one active XML writer; custom persistence
+handlers inherit explicit unsupported-operation defaults unless they implement equivalent atomic exact-pair lookup and
+mutation.
+
+Self-service application flows use `DefaultPrivilegeHandler.reauthenticateLocalAccount`,
+`getLocalIdentityBindings`, `linkLocalIdentity`, and `unlinkLocalIdentity`. These methods bind the target account to the
+validated certificate's stable user ID; callers cannot supply a target user. Initiation and unlink require fresh local
+password proof without minting an extra session. Only server-side code holding a `VerifiedOidcIdentity` may call link;
+the browser's provider ID, stage ID, or claims are not proof. For browser endpoints, provider allowlisting, same-origin
+and CSRF checks, callback transactions, and explicit same-session confirmation are described in the
+[`strolch-oidc-web` guide](../../strolch-oidc-web/README.md#self-service-identity-linking).
+
+Linked authentication resolves only the exact verified pair and issues a certificate for that same local user using
+current local state and privileges; it bypasses REMOTE role-mapping. Disabled accounts, accounts without effective local
+roles/groups, missing bindings, and stale authorization versions cannot authenticate. Link and unlink increment the
+authorization version and revoke every local session, including the initiating/current one, requiring a new sign-in.
+
+Unlink removes the active local binding but leaves an `IdentityReservation` tombstone containing its owner user ID. This
+denies later automatic REMOTE provisioning and login for the pair; the original owner may explicitly relink after fresh
+password proof and a new verified provider flow. Reservations survive account deletion and are not implicitly
+reassigned. Recovery is a privileged `releaseLocalIdentityReservation` operation requiring user-modification privilege;
+it succeeds only when no active binding exists and the expected owner matches. Runtime integration emits success/denial
+audit events for link, unlink, and recovery without recording credentials, tokens, issuer, or subject.
+
+XML replacement and Strolch audit writes are separate durability boundaries. Audit failures are logged and do not roll
+back a committed identity mutation; conversely, an uncertain XML write fails the store closed and requires stopping the
+application and reconciling the user file, reservation index, session state, and audit records before restart. Do not
+claim cross-file or XML-plus-audit transactionality.
+
 `getExternalIdentities(Certificate)`, `getExternalIdentity(Certificate, userId)` and
 `updateExternalIdentity(Certificate, userId, identity)` apply the normal `PrivilegeGetUser`/`PrivilegeModifyUser`
 policies. Updates may change only the block flag and override; mapped roles and the binding are preserved.
